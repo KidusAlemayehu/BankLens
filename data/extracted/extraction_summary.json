@@ -1,0 +1,101 @@
+[
+  {
+    "report_id": "zemen-2021-22",
+    "pdf_path": "/var/www/data/reports/zemen-bank/zemen_bank_2021_22.pdf",
+    "output_jsonl": "/var/www/data/extracted/zemen-2021-22.jsonl",
+    "sha256": "dda042c7a7fb634b406e7cc077bf25fcc076bfd9d9e976ce3dfdcb3637a47c20",
+    "total_pages": 120,
+    "pages_extracted_now": 120,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 4,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "zemen-2022-23",
+    "pdf_path": "/var/www/data/reports/zemen-bank/zemen_bank_2022_23.pdf",
+    "output_jsonl": "/var/www/data/extracted/zemen-2022-23.jsonl",
+    "sha256": "17e497a42929bf4258a6096ce0fbb00ba12c88be7e742b9c4d13f1039f55c32a",
+    "total_pages": 130,
+    "pages_extracted_now": 130,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 4,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "zemen-2023-24",
+    "pdf_path": "/var/www/data/reports/zemen-bank/zemen_bank_2023_24.pdf",
+    "output_jsonl": "/var/www/data/extracted/zemen-2023-24.jsonl",
+    "sha256": "c222e40f0545e7bcf0d2432b40fbfa4f1e745e25eabd9192dcd340bee70f098a",
+    "total_pages": 69,
+    "pages_extracted_now": 0,
+    "pages_skipped_resume": 69,
+    "ocr_pages": 0,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-oromia-2021-22",
+    "pdf_path": "/var/www/data/reports/coopbank-oromia/coopbank_oromia_2021_22.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-oromia-2021-22.jsonl",
+    "sha256": "4eead5b07406057846d7ed5e4025a48ad7ed9cdd3a04dd6fd82cda4eae3cd3c5",
+    "total_pages": 120,
+    "pages_extracted_now": 120,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 3,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-oromia-2022-23",
+    "pdf_path": "/var/www/data/reports/coopbank-oromia/coopbank_oromia_2022_23.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-oromia-2022-23.jsonl",
+    "sha256": "2d53de366d82ac99a297bfbd8e1ff869c063b44641831cd492c1aace740c714f",
+    "total_pages": 117,
+    "pages_extracted_now": 117,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 3,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-oromia-2023-24",
+    "pdf_path": "/var/www/data/reports/coopbank-oromia/coopbank_oromia_2023_24.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-oromia-2023-24.jsonl",
+    "sha256": "4370034f3db8bf47482c80adb7aefc91f119ea5a452e5367fa73b061429fda39",
+    "total_pages": 144,
+    "pages_extracted_now": 144,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 1,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-kenya-2022",
+    "pdf_path": "/var/www/data/reports/coopbank-kenya/coopbank_kenya_2022.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-kenya-2022.jsonl",
+    "sha256": "0dd99e856ee823acf2d7b926c2cc7ef6c6f295cc793b5b60e5a1f6eafd7db1c4",
+    "total_pages": 132,
+    "pages_extracted_now": 132,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 1,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-kenya-2023",
+    "pdf_path": "/var/www/data/reports/coopbank-kenya/coopbank_kenya_2023.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-kenya-2023.jsonl",
+    "sha256": "9224750a7c3893ca29db5e1d3c8f227f5776530d281c02ef36d4e29e0f01c719",
+    "total_pages": 266,
+    "pages_extracted_now": 266,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 0,
+    "warnings_count": 0
+  },
+  {
+    "report_id": "coopbank-kenya-2024",
+    "pdf_path": "/var/www/data/reports/coopbank-kenya/coopbank_kenya_2024.pdf",
+    "output_jsonl": "/var/www/data/extracted/coopbank-kenya-2024.jsonl",
+    "sha256": "340873ca0ba8e11ed942e11fe466172fc9fab287a1deddf8ad5b29d95e4fdc2f",
+    "total_pages": 234,
+    "pages_extracted_now": 234,
+    "pages_skipped_resume": 0,
+    "ocr_pages": 1,
+    "warnings_count": 0
+  }
+]
