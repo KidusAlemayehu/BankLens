@@ -245,6 +245,11 @@ class BankLensPlatformTest extends TestCase
             'generate_embeddings' => false,
         ])->assertStatus(202)
             ->assertJsonPath('job.status', 'queued');
+
+        $this->getJson('/api/v1/reports/' . $report->id . '/search?q=IFRS')
+            ->assertStatus(200)
+            ->assertJsonPath('total_matches', 1)
+            ->assertJsonPath('matches.0.page_number', 22);
     }
 
     public function test_rag_chat_validates_citations_and_strips_hallucinated_source_ids(): void

@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/reports', [ReportController::class, 'index']);
     Route::get('/reports/{report}', [ReportController::class, 'show']);
     Route::get('/reports/{report}/pages/{page}', [ReportController::class, 'page'])->whereNumber('page');
+    Route::get('/reports/{report}/search', [ReportController::class, 'search']);
     Route::get('/reports/{report}/pdf', [ReportController::class, 'pdf']);
 
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:chat');

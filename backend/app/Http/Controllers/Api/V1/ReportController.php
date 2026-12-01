@@ -64,7 +64,7 @@ class ReportController extends Controller
         ]);
     }
 
-    public function pdf(string $report): BinaryFileResponse
+    public function pdf(Request $request, string $report): BinaryFileResponse
     {
         $model = $this->findReport($report);
         $localPath = $model->local_path;
@@ -73,10 +73,45 @@ class ReportController extends Controller
         }
 
         $safePath = $this->ingestionService->resolveSafeDataPath($localPath);
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
 
         return response()->file($safePath, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . basename($safePath) . '"',
+            'Content-Disposition' => $disposition . '; filename="' . basename($safePath) . '"',
+        ]);
+    }
+
+    public function search(Request $request, string $report): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:120'],
+        ]);
+
+        $model = $this->findReport($report);
+        $term = mb_strtolower(trim($validated['q']));
+
+        $pages = ReportPage::where('annual_report_id', $model->id)
+            ->whereRaw('LOWER(text_content) LIKE ?', ['%' . $term . '%'])
+            ->orderBy('page_number')
+            ->limit(25)
+            ->get(['page_number', 'text_content']);
+
+        $matches = $pages->map(function (ReportPage $page) use ($term): array {
+            $text = (string) $page->text_content;
+            $pos = mb_stripos($text, $term);
+            $start = $pos === false ? 0 : max(0, $pos - 60);
+            $snippet = mb_substr($text, $start, 180);
+
+            return [
+                'page_number' => $page->page_number,
+                'snippet' => trim(preg_replace('/\s+/', ' ', $snippet) ?? $snippet),
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'query' => $validated['q'],
+            'total_matches' => count($matches),
+            'matches' => $matches,
         ]);
     }
 
