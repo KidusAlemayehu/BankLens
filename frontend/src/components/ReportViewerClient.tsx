@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
@@ -14,13 +14,20 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { AnnualReportItem, ReportPagePayload } from '@/lib/types';
-import { apiFetch, getPublicApiBase } from '@/lib/api';
+import {
+  apiFetch,
+  fetchReportPdfBlobUrl,
+  getPublicApiBase,
+} from '@/lib/api';
+import { useAuth } from '@/components/AuthContext';
+import { ReportWorkflowPanel } from '@/components/ReportWorkflowPanel';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Card, NoticeBanner } from '@/components/ui/Primitives';
 
 interface ReportViewerClientProps {
   report: AnnualReportItem;
   initialPage: ReportPagePayload;
+  onReloadReport?: () => void;
 }
 
 interface SearchMatch {
@@ -33,9 +40,14 @@ type FitMode = 'page-width' | 'page-fit' | 'custom';
 export function ReportViewerClient({
   report,
   initialPage,
+  onReloadReport,
 }: ReportViewerClientProps) {
   const router = useRouter();
+  const { token } = useAuth();
   const pdfStageRef = useRef<HTMLDivElement | null>(null);
+
+  const [currentReport, setCurrentReport] = useState<AnnualReportItem>(report);
+  const [authPdfBlobUrl, setAuthPdfBlobUrl] = useState<string | null>(null);
 
   const [pageData, setPageData] = useState<ReportPagePayload>(initialPage);
   const [pageInput, setPageInput] = useState<string>(
@@ -54,17 +66,74 @@ export function ReportViewerClient({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const requiresAuthPdf = Boolean(
+    currentReport.source_type &&
+      currentReport.source_type !== 'seeded' &&
+      !(currentReport.verification_status === 'verified' && currentReport.indexed_at)
+  );
+
+  useEffect(() => {
+    if (!requiresAuthPdf || !token) {
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    fetchReportPdfBlobUrl(currentReport.report_key, token)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setAuthPdfBlobUrl(url);
+      })
+      .catch(() => {
+        // leave null if unavailable
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [requiresAuthPdf, token, currentReport.report_key]);
+
+  async function handleAuthenticatedDownload() {
+    if (!token) return;
+    try {
+      const url = await fetchReportPdfBlobUrl(
+        currentReport.report_key,
+        token,
+        true
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download =
+        currentReport.original_filename || `${currentReport.report_key}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to download PDF.');
+    }
+  }
+
   async function goToPage(target: number) {
-    if (target < 1 || target > report.page_count) return;
+    if (target < 1 || target > Math.max(1, currentReport.page_count)) return;
     setLoading(true);
     setError(null);
     try {
       const next = await apiFetch<ReportPagePayload>(
-        `/reports/${report.id}/pages/${target}`
+        `/reports/${currentReport.id}/pages/${target}`,
+        { token }
       );
       setPageData(next);
       setPageInput(String(target));
-      router.replace(`/reports/${report.id}?page=${target}`, { scroll: false });
+      router.replace(`/reports/${currentReport.id}?page=${target}`, {
+        scroll: false,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load page');
     } finally {
@@ -80,7 +149,8 @@ export function ReportViewerClient({
     setError(null);
     try {
       const res = await apiFetch<{ matches: SearchMatch[] }>(
-        `/reports/${report.id}/search?q=${encodeURIComponent(q)}`
+        `/reports/${currentReport.id}/search?q=${encodeURIComponent(q)}`,
+        { token }
       );
       setSearchMatches(res.matches);
       setSearchPerformed(true);
@@ -112,8 +182,12 @@ export function ReportViewerClient({
 
   const zoomFragment =
     fitMode === 'custom' ? `zoom=${zoomPercent}` : `zoom=${fitMode}`;
-  const basePdfUrl = `${getPublicApiBase()}/reports/${report.id}/pdf`;
-  const pdfPreviewUrl = `${basePdfUrl}#page=${pageData.page_number}&${zoomFragment}`;
+  const basePdfUrl = `${getPublicApiBase()}/reports/${currentReport.id}/pdf`;
+  const pdfPreviewUrl = requiresAuthPdf
+    ? authPdfBlobUrl
+      ? `${authPdfBlobUrl}#page=${pageData.page_number}&${zoomFragment}`
+      : ''
+    : `${basePdfUrl}#page=${pageData.page_number}&${zoomFragment}`;
   const pdfDownloadUrl = `${basePdfUrl}?download=1`;
 
   return (
@@ -123,39 +197,53 @@ export function ReportViewerClient({
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <div className="text-xs font-medium text-[#0F766E]">
-              {report.bank?.name}
+              {currentReport.bank?.name}
             </div>
             <h1 className="mt-1 text-xl font-semibold tracking-tight text-[#172B2A] sm:text-2xl">
-              {report.title}
+              {currentReport.title}
             </h1>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <StatusBadge status={report.verification_status} />
-              <StatusBadge status={report.extraction_status} />
-              <StatusBadge status={report.reporting_basis} />
+              <StatusBadge status={currentReport.source_type ?? 'seeded'} />
+              <StatusBadge status={currentReport.verification_status} />
+              <StatusBadge status={currentReport.extraction_status} />
+              <StatusBadge status={currentReport.reporting_basis || 'unknown'} />
               <span className="inline-flex items-center rounded-md border border-[#DFE7E3] bg-[#F7FAF9] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
-                {report.currency_code} ({report.unit_scale})
+                {currentReport.currency_code} ({currentReport.unit_scale})
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={pdfDownloadUrl}
-              download
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 text-xs font-medium text-white hover:bg-[#0F766E] transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Download Original PDF</span>
-            </a>
-            <a
-              href={report.source_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DFE7E3] bg-white px-3 text-xs font-medium text-[#172B2A] hover:bg-[#F7FAF9]"
-            >
-              <span>Official Source</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.75} />
-            </a>
+            {requiresAuthPdf ? (
+              <button
+                type="button"
+                onClick={() => void handleAuthenticatedDownload()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 text-xs font-medium text-white hover:bg-[#0F766E] transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Download Private PDF</span>
+              </button>
+            ) : (
+              <a
+                href={pdfDownloadUrl}
+                download
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 text-xs font-medium text-white hover:bg-[#0F766E] transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Download Original PDF</span>
+              </a>
+            )}
+            {currentReport.source_url && (
+              <a
+                href={currentReport.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DFE7E3] bg-white px-3 text-xs font-medium text-[#172B2A] hover:bg-[#F7FAF9]"
+              >
+                <span>Official Source</span>
+                <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.75} />
+              </a>
+            )}
           </div>
         </div>
 
@@ -163,39 +251,49 @@ export function ReportViewerClient({
           <div>
             <dt className="text-[#64748B]">Financial Year</dt>
             <dd className="mt-0.5 font-medium text-[#172B2A]">
-              FY {report.financial_year_label}
+              FY {currentReport.financial_year_label || 'Unknown'}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B]">Reporting Period</dt>
             <dd className="mt-0.5 font-medium text-[#172B2A] tabular-nums">
-              {report.period_start} to {report.period_end}
+              {currentReport.period_start && currentReport.period_end
+                ? `${currentReport.period_start} to ${currentReport.period_end}`
+                : 'Dates not confirmed'}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B]">Independent Auditor</dt>
             <dd className="mt-0.5 font-medium text-[#172B2A]">
-              {report.auditor_name ?? 'Independent Auditors'}
+              {currentReport.auditor_name ?? 'Pending / Independent'}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B]">Pages &amp; Size</dt>
             <dd className="mt-0.5 font-medium text-[#172B2A] tabular-nums">
-              {report.page_count} pp ·{' '}
-              {(report.file_size_bytes / (1024 * 1024)).toFixed(2)} MB
+              {currentReport.page_count} pp ·{' '}
+              {(currentReport.file_size_bytes / (1024 * 1024)).toFixed(2)} MB
             </dd>
           </div>
           <div className="col-span-2 sm:col-span-1">
             <dt className="text-[#64748B]">SHA-256 Checksum</dt>
             <dd
               className="mt-0.5 font-mono text-[11px] text-[#172B2A] truncate"
-              title={report.sha256}
+              title={currentReport.sha256}
             >
-              {report.sha256}
+              {currentReport.sha256}
             </dd>
           </div>
         </dl>
       </Card>
+
+      {/* Provenance, Ingestion Jobs, Metadata Confirmation & Metric Verification */}
+      <ReportWorkflowPanel
+        report={currentReport}
+        onReportUpdated={setCurrentReport}
+        onJumpToPage={(page) => void goToPage(page)}
+        onJobCompleted={onReloadReport}
+      />
 
       {/* Unified Reader Toolbar */}
       <Card className="p-3.5">
@@ -213,12 +311,12 @@ export function ReportViewerClient({
             </button>
 
             <span className="px-2 text-xs font-semibold text-[#172B2A] tabular-nums">
-              Page {pageData.page_number} of {report.page_count}
+              Page {pageData.page_number} of {Math.max(1, currentReport.page_count)}
             </span>
 
             <button
               type="button"
-              disabled={pageData.page_number >= report.page_count || loading}
+              disabled={pageData.page_number >= Math.max(1, currentReport.page_count) || loading}
               onClick={() => goToPage(pageData.page_number + 1)}
               className="inline-flex h-8 items-center gap-1 rounded-md border border-[#DFE7E3] bg-white px-2.5 text-xs font-medium text-[#172B2A] hover:bg-[#F7FAF9] disabled:opacity-40"
             >
@@ -243,7 +341,7 @@ export function ReportViewerClient({
                 id="jump-page"
                 type="number"
                 min={1}
-                max={report.page_count}
+                max={Math.max(1, currentReport.page_count)}
                 value={pageInput}
                 onChange={(e) => setPageInput(e.target.value)}
                 className="h-8 w-16 rounded-md border border-[#DFE7E3] bg-white px-2 text-xs text-[#172B2A] tabular-nums"
@@ -439,26 +537,36 @@ export function ReportViewerClient({
               <span className="text-xs font-semibold text-[#172B2A]">
                 Original PDF Document · Page {pageData.page_number}
               </span>
-              <a
-                href={pdfPreviewUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-medium text-[#0F766E] hover:text-[#0D9488] hover:underline"
-              >
-                Open in New Tab
-              </a>
+              {pdfPreviewUrl && (
+                <a
+                  href={pdfPreviewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-medium text-[#0F766E] hover:text-[#0D9488] hover:underline"
+                >
+                  Open in New Tab
+                </a>
+              )}
             </div>
-            {/* Neutral #E7EFEC surround framing white PDF surface */}
-            <div className="bg-[#E7EFEC] p-3 sm:p-4">
-              <div className="overflow-hidden rounded-md border border-[#DFE7E3] bg-white">
-                <iframe
-                  key={pdfPreviewUrl}
-                  src={pdfPreviewUrl}
-                  title={`${report.title} page ${pageData.page_number}`}
-                  className="h-[680px] w-full bg-white"
-                />
+
+            {pdfPreviewUrl ? (
+              <div className="bg-[#E7EFEC] p-3 sm:p-4">
+                <div className="overflow-hidden rounded-md border border-[#DFE7E3] bg-white">
+                  <iframe
+                    key={pdfPreviewUrl}
+                    src={pdfPreviewUrl}
+                    title={`${currentReport.title} page ${pageData.page_number}`}
+                    className="h-[680px] w-full bg-white"
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="bg-[#E7EFEC] p-6">
+                <div className="flex h-[320px] items-center justify-center rounded-md border border-[#DFE7E3] bg-white px-4 text-center text-xs text-[#64748B]">
+                  Loading private authenticated PDF preview...
+                </div>
+              </div>
+            )}
           </Card>
         </div>
 
@@ -479,7 +587,7 @@ export function ReportViewerClient({
                   characters
                 </div>
               </div>
-              <StatusBadge status={report.extraction_status} />
+              <StatusBadge status={currentReport.extraction_status} />
             </div>
 
             {pageData.warnings.length > 0 && (

@@ -82,30 +82,92 @@ export interface DashboardOverviewPayload {
   series_by_bank: BankSeries[];
 }
 
+export interface AuthCapabilities {
+  can_upload_reports: boolean;
+  can_register_banks: boolean;
+  can_verify_metrics: boolean;
+}
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'viewer' | 'uploader' | 'reviewer' | 'admin' | string;
+  capabilities: AuthCapabilities;
+}
+
 export interface AnnualReportItem {
   id: number;
   bank_id: number;
   bank?: BankSummary;
   report_key: string;
+  source_type?: 'seeded' | 'user_uploaded' | 'admin_uploaded' | 'external_import' | string;
+  uploaded_by?: number | null;
+  uploader?: { id: number; name: string; role: string } | null;
   title: string;
   financial_year_label: string;
   period_start: string | null;
   period_end: string | null;
+  publication_date?: string | null;
   currency_code: string;
   unit_scale: string;
   reporting_basis: string;
   audit_status: string;
   auditor_name: string | null;
-  source_url: string;
+  description?: string | null;
+  source_url: string | null;
+  original_filename?: string | null;
+  mime_type?: string | null;
   sha256: string;
   file_size_bytes: number;
   downloaded_at: string | null;
+  uploaded_at?: string | null;
+  indexed_at?: string | null;
   page_count: number;
   extraction_status: string;
   verification_status: string;
   pages_count?: number;
   chunks_count?: number;
   metrics_count?: number;
+}
+
+export interface IngestionJobItem {
+  id: number;
+  annual_report_id: number;
+  job_type: string;
+  status: 'queued' | 'running' | 'completed' | 'failed' | string;
+  attempts: number;
+  progress_percent: number;
+  started_at: string | null;
+  completed_at: string | null;
+  error_message: string | null;
+  metadata_json?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export interface ReportMetricItem {
+  id: number;
+  metric_code: string;
+  metric_name: string;
+  unit_type: 'currency' | 'percentage';
+  value_numeric: number;
+  currency_code: string;
+  unit_scale: string;
+  reporting_basis: string;
+  financial_year_label: string | null;
+  period_start: string | null;
+  period_end: string | null;
+  value_type: string;
+  verification_status: 'pending_review' | 'verified' | 'rejected' | 'needs_clarification' | string;
+  verified_at: string | null;
+  notes: string | null;
+  evidence: Array<{
+    page_number: number;
+    table_name: string | null;
+    original_label: string;
+    raw_value_text: string;
+    extraction_method?: string;
+  }>;
 }
 
 export interface ReportPagePayload {

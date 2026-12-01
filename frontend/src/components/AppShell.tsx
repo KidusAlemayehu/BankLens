@@ -10,8 +10,13 @@ import {
   FileText,
   GitCompareArrows,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   MessageSquareText,
+  ShieldCheck,
 } from 'lucide-react';
+import { AuthProvider, useAuth } from '@/components/AuthContext';
+import { SignInModal } from '@/components/SignInModal';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -22,13 +27,14 @@ const NAV_ITEMS = [
   { href: '/methodology', label: 'Methodology', icon: BookOpen },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user, setLoginModalOpen, logout } = useAuth();
 
   return (
     <div className="min-h-screen bg-[#F7FAF9] text-[#172B2A] flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#DFE7E3] bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link
             href="/"
             className="flex items-center gap-2.5 rounded-md py-0.5 text-[#172B2A]"
@@ -80,9 +86,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-2 text-xs text-[#64748B]">
-            <span className="h-2 w-2 rounded-full bg-[#15803D]" aria-hidden="true" />
-            <span>Audited Corpus</span>
+          <div className="flex items-center gap-2.5">
+            {user ? (
+              <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1.5 rounded-lg border border-[#DFE7E3] bg-[#F7FAF9] px-2.5 py-1 text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0D9488]" strokeWidth={1.75} />
+                  <span className="font-medium text-[#172B2A]">{user.name}</span>
+                  <span className="rounded bg-[#E7EFEC] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#0F766E]">
+                    {user.role}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DFE7E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#64748B] transition-colors hover:bg-[#F7FAF9] hover:text-[#172B2A]"
+                >
+                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFE7E3] bg-white px-3 py-1.5 text-xs font-medium text-[#172B2A] transition-colors hover:border-[#0D9488]/40 hover:bg-[#F7FAF9]"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[#0D9488]" strokeWidth={1.75} />
+                <span>Sign in</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -127,6 +159,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
       </footer>
+
+      <SignInModal />
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <ShellFrame>{children}</ShellFrame>
+    </AuthProvider>
   );
 }

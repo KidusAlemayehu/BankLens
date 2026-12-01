@@ -7,10 +7,18 @@ interface StatusBadgeProps {
 
 const STYLES: Record<string, string> = {
   verified: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+  completed: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+  indexed: 'bg-[#E6F4F2] text-[#0F766E] border-[#B2DFDB]',
   extracted: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  running: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  queued: 'bg-[#F7FAF9] text-[#64748B] border-[#DFE7E3]',
   pending_review: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
   needs_clarification: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
   rejected: 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]',
+  failed: 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]',
+  seeded: 'bg-[#E7EFEC] text-[#172B2A] border-[#DFE7E3]',
+  user_uploaded: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  admin_uploaded: 'bg-[#E6F4F2] text-[#0F766E] border-[#B2DFDB]',
   reported: 'bg-[#E7EFEC] text-[#172B2A] border-[#DFE7E3]',
   derived: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
   bank_only: 'bg-[#F7FAF9] text-[#64748B] border-[#DFE7E3]',

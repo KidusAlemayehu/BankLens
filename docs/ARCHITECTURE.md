@@ -39,20 +39,24 @@ erDiagram
     CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : contains
 ```
 
-## 3. Document Ingestion & Extraction Pipeline
+## 3. Document Ingestion, Extraction & Verification Pipeline
 
 ```mermaid
 flowchart TD
-    R[Register Report + SHA-256 Metadata] --> P[Python CLI Page-by-Page Extraction]
+    R[Seeded Corpus or Authenticated PDF Upload] --> V[Validate PDF Header, MIME, Size, SHA-256 -> reports_private]
+    V --> P[Python CLI Page-by-Page Extraction via Queue Worker]
     P --> T{Selectable Text Valid?}
     T -- Yes --> J[Normalize Page Text + pdfplumber Tables]
     T -- No / Font-Encoded --> O[Tesseract OCR Fallback]
     O --> J
     J --> A[Write Resumable JSONL Artifact]
     A --> I[Laravel Stream Import to report_pages]
+    I --> CM[CandidateMetricExtractorService: Create pending_review Metrics + Evidence]
     I --> C[DocumentChunker: Narrative + Header-Preserving Tables]
-    C --> E[DocumentIndexer: Idempotent Gemini Embeddings]
-    E --> V[(PostgreSQL + pgvector HNSW Index)]
+    C --> E[DocumentIndexer: Idempotent Gemini Embeddings -> indexed_at]
+    CM --> HR[Human Reviewer Verify / Clarify / Reject]
+    HR -- verified --> DASH[Authoritative Dashboard & Peer Comparisons]
+    E --> VEC[(PostgreSQL + pgvector HNSW Index)]
 ```
 
 ## 4. Hybrid RAG Question Routing & Citation Validation

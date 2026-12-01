@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { AnnualReportItem, ReportPagePayload } from '@/lib/types';
+import { PrivateReportDetailShell } from '@/components/PrivateReportDetailShell';
 import { ReportViewerClient } from '@/components/ReportViewerClient';
 
 export const dynamic = 'force-dynamic';
@@ -18,15 +19,39 @@ export default async function ReportDetailPage({
   const query = await searchParams;
   const pageNum = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
 
-  const reportRes = await apiFetch<{ data: AnnualReportItem }>(
-    `/reports/${reportId}`,
-    { server: true }
-  );
-  const clampedPage = Math.min(pageNum, Math.max(1, reportRes.data.page_count));
-  const initialPage = await apiFetch<ReportPagePayload>(
-    `/reports/${reportId}/pages/${clampedPage}`,
-    { server: true }
-  );
+  let publicReport: AnnualReportItem | null = null;
+  let initialPage: ReportPagePayload | null = null;
+
+  try {
+    const reportRes = await apiFetch<{ data: AnnualReportItem }>(
+      `/reports/${encodeURIComponent(reportId)}`,
+      { server: true }
+    );
+    publicReport = reportRes.data;
+
+    if (publicReport.page_count > 0) {
+      const clampedPage = Math.min(pageNum, publicReport.page_count);
+      initialPage = await apiFetch<ReportPagePayload>(
+        `/reports/${encodeURIComponent(reportId)}/pages/${clampedPage}`,
+        { server: true }
+      );
+    } else {
+      initialPage = {
+        report: publicReport,
+        page_number: 1,
+        text_content:
+          'Text and table extraction has not completed yet for this report.',
+        tables: [],
+        extraction_method: publicReport.extraction_status,
+        char_count: 0,
+        warnings: [],
+      };
+    }
+  } catch {
+    // Private pending upload requiring Bearer token authentication will load via client shell
+    publicReport = null;
+    initialPage = null;
+  }
 
   return (
     <div className="space-y-4">
@@ -38,11 +63,15 @@ export default async function ReportDetailPage({
         <span>Back to Report Library</span>
       </Link>
 
-      <ReportViewerClient
-        key={`${reportRes.data.id}-${initialPage.page_number}`}
-        report={reportRes.data}
-        initialPage={initialPage}
-      />
+      {publicReport && initialPage ? (
+        <ReportViewerClient
+          key={`${publicReport.id}-${initialPage.page_number}`}
+          report={publicReport}
+          initialPage={initialPage}
+        />
+      ) : (
+        <PrivateReportDetailShell reportKey={reportId} targetPage={pageNum} />
+      )}
     </div>
   );
 }

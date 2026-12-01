@@ -5,6 +5,9 @@ import { OverviewClient } from '@/components/OverviewClient';
 import { CompareClient } from '@/components/CompareClient';
 import { AssistantClient } from '@/components/AssistantClient';
 import { ReportViewerClient } from '@/components/ReportViewerClient';
+import { ReportsLibraryClient } from '@/components/ReportsLibraryClient';
+import { ReportWorkflowPanel } from '@/components/ReportWorkflowPanel';
+import * as AuthContextModule from '@/components/AuthContext';
 import {
   AnnualReportItem,
   BankSummary,
@@ -413,6 +416,257 @@ describe('BankLens Frontend Components', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Server unavailable')).toBeInTheDocument();
+    });
+  });
+
+  it('supports upload file validation, removal, bank registration, and source filters in ReportsLibraryClient', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: {
+        id: 1,
+        name: 'Lead Reviewer',
+        email: 'reviewer@banklens.local',
+        role: 'admin',
+        capabilities: {
+          can_upload_reports: true,
+          can_register_banks: true,
+          can_verify_metrics: true,
+        },
+      },
+      token: 'test-bearer-token',
+      loading: false,
+      loginModalOpen: false,
+      setLoginModalOpen: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+
+    const sampleReports: AnnualReportItem[] = [
+      {
+        id: 1,
+        bank_id: 1,
+        bank: SAMPLE_BANKS[0],
+        report_key: 'zemen-2023-24',
+        source_type: 'seeded',
+        title: 'Zemen Bank S.C. Annual Report 2023/24',
+        financial_year_label: '2023/24',
+        period_start: '2023-07-01',
+        period_end: '2024-06-30',
+        currency_code: 'ETB',
+        unit_scale: 'thousands',
+        reporting_basis: 'bank_only',
+        audit_status: 'audited',
+        auditor_name: 'Audit Service Corp',
+        source_url: 'https://zemenbank.com/test.pdf',
+        sha256: 'abc123456789',
+        file_size_bytes: 1024000,
+        downloaded_at: null,
+        page_count: 69,
+        extraction_status: 'extracted',
+        verification_status: 'verified',
+      },
+    ];
+
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/banks') && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            data: {
+              id: 10,
+              slug: 'dashen-bank-sc',
+              name: 'Dashen Bank S.C.',
+              short_name: 'Dashen Bank',
+              country: 'Ethiopia',
+              currency_code: 'ETB',
+            },
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ data: sampleReports }),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ReportsLibraryClient
+        initialReports={sampleReports}
+        initialBanks={SAMPLE_BANKS}
+      />
+    );
+
+    // Toggle upload panel
+    fireEvent.click(
+      screen.getByRole('button', { name: /Upload Annual Report/i })
+    );
+
+    const fileInput = screen.getByTestId('pdf-file-input');
+
+    // Reject non-PDF client-side
+    const txtFile = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.change(fileInput, { target: { files: [txtFile] } });
+    expect(screen.getByText(/is not a PDF document/i)).toBeInTheDocument();
+
+    // Accept PDF, display filename, and allow removal before upload
+    const pdfFile = new File(['%PDF-1.4'], 'dashen_2025.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(fileInput, { target: { files: [pdfFile] } });
+    expect(screen.getByText('dashen_2025.pdf')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Remove dashen_2025\.pdf/i }));
+    expect(screen.queryByText('dashen_2025.pdf')).not.toBeInTheDocument();
+
+    // Inline bank registration creates and selects new bank
+    fireEvent.click(screen.getByRole('button', { name: /Register new bank/i }));
+    fireEvent.change(
+      screen.getByPlaceholderText(/Full legal name/i),
+      { target: { value: 'Dashen Bank S.C.' } }
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Create Bank Record/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Dashen Bank S\.C\. \(Ethiopia · ETB\)/i)).toBeInTheDocument();
+    });
+
+    // Source filter triggers filtered /reports API request
+    fireEvent.change(screen.getByLabelText(/Filter by provenance source/i), {
+      target: { value: 'seeded' },
+    });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/reports?source_type=seeded'),
+        expect.any(Object)
+      );
+    });
+  });
+
+  it('allows reviewers to verify candidate metrics and jump to source pages in ReportWorkflowPanel', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: {
+        id: 1,
+        name: 'Lead Reviewer',
+        email: 'reviewer@banklens.local',
+        role: 'reviewer',
+        capabilities: {
+          can_upload_reports: true,
+          can_register_banks: true,
+          can_verify_metrics: true,
+        },
+      },
+      token: 'reviewer-token',
+      loading: false,
+      loginModalOpen: false,
+      setLoginModalOpen: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+
+    const onReportUpdated = vi.fn();
+    const onJumpToPage = vi.fn();
+
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/metrics') && (!init || !init.method)) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            metrics: [
+              {
+                id: 501,
+                metric_code: 'total_assets',
+                metric_name: 'Total Assets',
+                unit_type: 'currency',
+                value_numeric: 85400000,
+                currency_code: 'ETB',
+                unit_scale: 'thousands',
+                reporting_basis: 'bank_only',
+                financial_year_label: '2025/26',
+                period_start: null,
+                period_end: null,
+                value_type: 'reported',
+                verification_status: 'pending_review',
+                verified_at: null,
+                notes: null,
+                evidence: [
+                  {
+                    page_number: 14,
+                    table_name: 'Statement of Financial Position',
+                    original_label: 'Total Assets',
+                    raw_value_text: '85,400,000',
+                  },
+                ],
+              },
+            ],
+          }),
+        });
+      }
+      if (url.includes('/jobs')) {
+        return Promise.resolve({ ok: true, json: async () => ({ jobs: [] }) });
+      }
+      if (url.includes('/financial-metrics/501/verify')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            metric: { id: 501, verification_status: 'verified' },
+            report_verification_status: 'verified',
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pendingReport: AnnualReportItem = {
+      id: 99,
+      bank_id: 1,
+      bank: SAMPLE_BANKS[0],
+      report_key: 'upload-cand-1',
+      source_type: 'user_uploaded',
+      title: 'Zemen Pending Report',
+      financial_year_label: '2025/26',
+      period_start: null,
+      period_end: null,
+      currency_code: 'ETB',
+      unit_scale: 'thousands',
+      reporting_basis: 'bank_only',
+      audit_status: 'pending_review',
+      auditor_name: null,
+      source_url: null,
+      sha256: 'deadbeef1234',
+      file_size_bytes: 512000,
+      downloaded_at: null,
+      page_count: 25,
+      extraction_status: 'indexed',
+      verification_status: 'pending_review',
+    };
+
+    render(
+      <ReportWorkflowPanel
+        report={pendingReport}
+        onReportUpdated={onReportUpdated}
+        onJumpToPage={onJumpToPage}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Total Assets')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Jump to p\. 14/i }));
+    expect(onJumpToPage).toHaveBeenCalledWith(14);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Verify$/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/financial-metrics/501/verify'),
+        expect.objectContaining({ method: 'PATCH' })
+      );
+      expect(onReportUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({ verification_status: 'verified' })
+      );
     });
   });
 });

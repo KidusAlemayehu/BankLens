@@ -20,9 +20,14 @@
   - Overview Dashboard (`/`) with bank & year filters, KPI cards, Recharts trends, and currency/basis guards
   - Banks Directory (`/banks`) & 3-Year Bank Profiles (`/banks/[bankId]`)
   - Multi-Bank Comparison (`/compare`)
-  - Annual Report Library (`/reports`) & Page-Level Source Viewer (`/reports/[reportId]?page=N`) with side-by-side extracted text/tables and original PDF preview
+  - Annual Report Library (`/reports`) with multi-file PDF drag-and-drop upload, SHA-256 deduplication, provenance & verification filtering, and inline bank registration (`reviewer`/`admin`)
+  - Page-Level Source Viewer & Review Workbench (`/reports/[reportId]?page=N`) with side-by-side extracted text/tables, original PDF preview (including private authenticated PDF streaming), metadata confirmation, ingestion job tracking, and candidate financial metric verification
   - Hybrid RAG Assistant (`/assistant`) with conversation history and clickable source citations
   - Financial Methodology & Metric Catalog (`/methodology`)
+- **Authentication & Provenance:**
+  - Bearer token authentication (`/api/v1/auth/login`, `/me`, `/logout`) with `viewer`, `uploader`, `reviewer`, and `admin` roles (`UserSeeder`)
+  - Private storage disk (`reports_private`) with `%PDF-` magic-header validation, configurable upload limit (`BANKLENS_MAX_UPLOAD_BYTES`), and report provenance (`seeded`, `user_uploaded`, `admin_uploaded`, `external_import`)
+  - Unverified candidate metrics (`pending_review`) are never promoted into verified dashboard KPIs or peer comparisons until confirmed by an authorized reviewer
 
 ---
 

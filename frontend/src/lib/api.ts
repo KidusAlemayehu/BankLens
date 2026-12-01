@@ -1,3 +1,55 @@
+import type {
+  AnnualReportItem,
+  AuthUser,
+  BankSummary,
+  IngestionJobItem,
+  ReportMetricItem,
+} from './types';
+
+export const AUTH_TOKEN_STORAGE_KEY = 'banklens_api_token';
+
+export class ApiError extends Error {
+  status: number;
+  payload: Record<string, unknown> | null;
+
+  constructor(
+    message: string,
+    status: number,
+    payload: Record<string, unknown> | null = null
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors in restricted environments
+  }
+}
+
 export function getServerApiBase(): string {
   return (
     process.env.INTERNAL_API_BASE_URL ||
@@ -14,16 +66,23 @@ export function getPublicApiBase(): string {
 
 export async function apiFetch<T>(
   path: string,
-  options?: RequestInit & { server?: boolean }
+  options?: RequestInit & { server?: boolean; token?: string | null }
 ): Promise<T> {
   const base = options?.server ? getServerApiBase() : getPublicApiBase();
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
+  const bearer =
+    options?.token !== undefined
+      ? options.token
+      : !options?.server
+        ? getStoredAuthToken()
+        : null;
 
   const response = await fetch(url, {
     ...options,
     headers: {
       Accept: 'application/json',
       ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       ...(options?.headers ?? {}),
     },
     cache: 'no-store',
@@ -31,18 +90,181 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     let message = `API request failed (${response.status})`;
+    let payload: Record<string, unknown> | null = null;
     try {
       const errBody = await response.json();
+      payload = errBody;
       if (errBody?.message) {
         message = String(errBody.message);
       }
     } catch {
       // ignore non-json error body
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status, payload);
   }
 
   return response.json() as Promise<T>;
+}
+
+export async function loginApi(
+  email: string,
+  password: string
+): Promise<{ token: string; user: AuthUser }> {
+  return apiFetch<{ token: string; user: AuthUser }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+    token: null,
+  });
+}
+
+export async function fetchMeApi(token: string): Promise<{ user: AuthUser }> {
+  return apiFetch<{ user: AuthUser }>('/auth/me', { token });
+}
+
+export async function logoutApi(token: string): Promise<void> {
+  await apiFetch('/auth/logout', { method: 'POST', token });
+}
+
+export async function registerBankApi(
+  payload: {
+    name: string;
+    short_name?: string;
+    country: string;
+    currency_code: string;
+    fiscal_year_end_month?: number;
+    fiscal_year_end_day?: number;
+    website_url?: string;
+    notes?: string;
+  },
+  token?: string | null
+): Promise<{ data: BankSummary }> {
+  return apiFetch<{ data: BankSummary }>('/banks', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    token,
+  });
+}
+
+export function uploadReportWithProgress(
+  formData: FormData,
+  token: string,
+  onProgress: (percent: number) => void
+): Promise<{ report: AnnualReportItem; job: IngestionJobItem }> {
+  const url = `${getPublicApiBase()}/reports/upload`;
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && evt.total > 0) {
+        onProgress(Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      let body: Record<string, unknown> | null = null;
+      try {
+        body = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        body = null;
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        onProgress(100);
+        resolve(body as { report: AnnualReportItem; job: IngestionJobItem });
+        return;
+      }
+
+      const validationErrors = body?.errors as
+        | Record<string, string[]>
+        | undefined;
+      const firstValidationMsg = validationErrors
+        ? Object.values(validationErrors).flat()[0]
+        : null;
+      const message =
+        firstValidationMsg ||
+        (body?.message ? String(body.message) : `Upload failed (${xhr.status})`);
+
+      reject(new ApiError(message, xhr.status, body));
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError('Network error while uploading report.', 0, null));
+    };
+
+    xhr.send(formData);
+  });
+}
+
+export async function updateReportMetadataApi(
+  reportKey: string,
+  payload: Record<string, unknown>,
+  token?: string | null
+): Promise<{ data: AnnualReportItem }> {
+  return apiFetch<{ data: AnnualReportItem }>(
+    `/reports/${encodeURIComponent(reportKey)}/metadata`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+      token,
+    }
+  );
+}
+
+export async function verifyMetricApi(
+  metricId: number,
+  payload: {
+    verification_status:
+      | 'verified'
+      | 'rejected'
+      | 'needs_clarification'
+      | 'pending_review';
+    value_numeric?: number;
+    unit_scale?: string;
+    reporting_basis?: string;
+    notes?: string | null;
+  },
+  token?: string | null
+): Promise<{
+  metric: ReportMetricItem;
+  report_verification_status: string;
+}> {
+  return apiFetch(`/financial-metrics/${metricId}/verify`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    token,
+  });
+}
+
+export async function verifyReportApi(
+  reportKey: string,
+  payload: { verification_status: 'verified' | 'rejected' | 'needs_clarification' | 'pending_review' },
+  token?: string | null
+): Promise<{ data: AnnualReportItem }> {
+  return apiFetch(`/reports/${encodeURIComponent(reportKey)}/verify`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    token,
+  });
+}
+
+export async function fetchReportPdfBlobUrl(
+  reportKey: string,
+  token: string,
+  download = false
+): Promise<string> {
+  const url = `${getPublicApiBase()}/reports/${encodeURIComponent(reportKey)}/pdf${download ? '?download=1' : ''}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new ApiError(`Failed to load PDF (${res.status})`, res.status);
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }
 
 export function formatFinancialValue(
@@ -87,4 +309,11 @@ export function formatExactThousands(
   }
   const suffix = unitScale === 'thousands' ? "'000" : ` (${unitScale})`;
   return `${currencyCode}${suffix} ${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+}
+
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return '—';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
 }
