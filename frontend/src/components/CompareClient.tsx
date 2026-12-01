@@ -12,14 +12,24 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, CheckCircle2, GitCompareArrows } from 'lucide-react';
 import {
   BankSummary,
   ComparisonPayload,
   MetricDefinitionItem,
 } from '@/lib/types';
 import { apiFetch, formatExactThousands } from '@/lib/api';
+import {
+  CHART_PALETTE,
+  CHART_SERIES_COLORS,
+  CHART_TOOLTIP_STYLE,
+} from '@/lib/chartTheme';
 import { StatusBadge } from '@/components/StatusBadge';
+import {
+  Card,
+  EmptyState,
+  NoticeBanner,
+  PageHeader,
+} from '@/components/ui/Primitives';
 
 interface CompareClientProps {
   banks: BankSummary[];
@@ -95,25 +105,19 @@ export function CompareClient({
   const distinctBankNames = Array.from(
     new Set(data.rows.map((r) => r.bank_name))
   );
-  const colors = ['#0f766e', '#2563eb', '#7c3aed'];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-          <GitCompareArrows className="h-6 w-6 text-emerald-700" />
-          Multi-Bank Comparison
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Compare two or three banks side-by-side with explicit currency, unit scale, and reporting-basis compatibility checks.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Multi-Bank Comparison"
+        description="Compare two or three banks side-by-side with explicit currency, unit scale, and reporting-basis compatibility checks."
+      />
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <Card className="p-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
-              Select Banks (2–3 recommended)
+            <div className="mb-2 text-xs font-medium text-[#64748B]">
+              Select Banks (2–3 institutions)
             </div>
             <div className="flex flex-wrap gap-2">
               {banks.map((b) => {
@@ -122,11 +126,12 @@ export function CompareClient({
                   <button
                     key={b.slug}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleBank(b.slug)}
-                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`h-9 rounded-lg border px-3 text-sm font-medium transition-colors ${
                       active
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-[#0D9488] bg-[#E6F4F2] text-[#0F766E]'
+                        : 'border-[#DFE7E3] bg-white text-[#172B2A] hover:bg-[#F7FAF9]'
                     }`}
                   >
                     {b.short_name} ({b.currency_code})
@@ -139,7 +144,7 @@ export function CompareClient({
           <div>
             <label
               htmlFor="comparison-metric"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2"
+              className="mb-2 block text-xs font-medium text-[#64748B]"
             >
               Metric to Compare
             </label>
@@ -147,7 +152,7 @@ export function CompareClient({
               id="comparison-metric"
               value={selectedMetric}
               onChange={(e) => handleMetricChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-lg border border-[#DFE7E3] bg-white px-3 text-sm text-[#172B2A]"
             >
               {metrics.map((m) => (
                 <option key={m.code} value={m.code}>
@@ -157,142 +162,155 @@ export function CompareClient({
             </select>
           </div>
         </div>
-      </div>
+      </Card>
 
       {data.comparability.comparable ? (
-        <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>
-            <strong>Directly Comparable:</strong> Same reporting currency (
-            {data.comparability.currencies.join(', ')}) and reporting basis (
-            {data.comparability.bases.join(', ')}).
-          </span>
-        </div>
+        <NoticeBanner tone="positive" title="Directly Comparable:">
+          Same reporting currency ({data.comparability.currencies.join(', ')}) and
+          reporting basis ({data.comparability.bases.join(', ')}).
+        </NoticeBanner>
       ) : (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <div>
-            <strong>Incompatible Currency / Basis Warning:</strong>{' '}
-            {data.comparability.reason}{' '}
-            {activeMetricDef?.unit_type === 'percentage'
-              ? 'Dimensionless ratios (%) remain informative across institutions, though reporting-basis differences apply.'
-              : 'Select percentage ratios (ROA, ROE, LDR, CIR) for cross-currency comparisons, or compare Ethiopian peers in ETB.'}
-          </div>
-        </div>
+        <NoticeBanner tone="warning" title="Incompatible Currency / Basis Warning:">
+          {data.comparability.reason}{' '}
+          {activeMetricDef?.unit_type === 'percentage'
+            ? 'Dimensionless ratios (%) remain informative across institutions, though reporting-basis differences apply.'
+            : 'Select percentage ratios (ROA, ROE, LDR, CIR) for cross-currency comparisons, or compare Ethiopian peers in ETB.'}
+        </NoticeBanner>
       )}
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <NoticeBanner tone="negative" title="Comparison Error:">
           {error}
-        </div>
+        </NoticeBanner>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {activeMetricDef?.name ?? selectedMetric}{' '}
-              {activeMetricDef?.unit_type === 'percentage'
-                ? '(%)'
-                : data.comparability.comparable
-                ? `(${data.comparability.currencies[0] ?? ''} Billions)`
-                : '(Native Currency Billions — Not FX Converted)'}
-            </h2>
-            {activeMetricDef?.formula_description && (
-              <p className="text-xs text-slate-500">
-                {activeMetricDef.formula_description}
-              </p>
-            )}
-          </div>
-          {loading && (
-            <span className="text-xs text-slate-500">Updating...</span>
-          )}
-        </div>
+      {data.rows.length === 0 ? (
+        <EmptyState
+          title="No verified values available for this selection"
+          description="Choose at least one bank and a verified metric to display comparison charts and source figures."
+        />
+      ) : (
+        <>
+          <Card className="p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-medium text-[#172B2A]">
+                  {activeMetricDef?.name ?? selectedMetric}{' '}
+                  {activeMetricDef?.unit_type === 'percentage'
+                    ? '(%)'
+                    : data.comparability.comparable
+                    ? `(${data.comparability.currencies[0] ?? ''} Billions)`
+                    : '(Native Currency Billions — Not FX Converted)'}
+                </h2>
+                {activeMetricDef?.formula_description && (
+                  <p className="text-xs text-[#64748B]">
+                    {activeMetricDef.formula_description}
+                  </p>
+                )}
+              </div>
+              {loading && (
+                <span className="text-xs text-[#64748B]">Updating...</span>
+              )}
+            </div>
 
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartRows}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                unit={activeMetricDef?.unit_type === 'percentage' ? '%' : 'B'}
-              />
-              <Tooltip />
-              <Legend />
-              {distinctBankNames.map((bankName, idx) => (
-                <Bar
-                  key={bankName}
-                  dataKey={bankName}
-                  fill={colors[idx % colors.length]}
-                  radius={[4, 4, 0, 0]}
-                />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartRows}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={CHART_PALETTE.grid}
+                  />
+                  <XAxis
+                    dataKey="period"
+                    tick={{ fontSize: 12, fill: CHART_PALETTE.axisText }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: CHART_PALETTE.axisText }}
+                    unit={activeMetricDef?.unit_type === 'percentage' ? '%' : 'B'}
+                  />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  {distinctBankNames.map((bankName, idx) => (
+                    <Bar
+                      key={bankName}
+                      dataKey={bankName}
+                      fill={
+                        CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length]
+                      }
+                      radius={[4, 4, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Verified Source Values
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase">
-              <tr>
-                <th className="px-5 py-3">Bank</th>
-                <th className="px-5 py-3">FY</th>
-                <th className="px-5 py-3">Period End</th>
-                <th className="px-5 py-3">Basis</th>
-                <th className="px-5 py-3 text-right">Value</th>
-                <th className="px-5 py-3">Source Page</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.rows.map((row) => (
-                <tr
-                  key={`${row.bank_slug}-${row.financial_year_label}-${row.metric_code}`}
-                  className="hover:bg-slate-50/70"
-                >
-                  <td className="px-5 py-3 font-medium text-slate-900">
-                    {row.bank_name}
-                  </td>
-                  <td className="px-5 py-3 text-slate-700">
-                    {row.financial_year_label}
-                  </td>
-                  <td className="px-5 py-3 text-slate-600">{row.period_end}</td>
-                  <td className="px-5 py-3">
-                    <StatusBadge status={row.reporting_basis} />
-                  </td>
-                  <td className="px-5 py-3 text-right font-semibold text-slate-900 tabular-nums">
-                    {formatExactThousands(
-                      row.value,
-                      row.currency_code,
-                      row.unit_scale,
-                      row.unit_type
-                    )}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.evidence_pages[0] ? (
-                      <Link
-                        href={`/reports/${row.annual_report_id}?page=${row.evidence_pages[0]}`}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                      >
-                        Report #{row.annual_report_id} • p. {row.evidence_pages[0]}
-                      </Link>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          <Card className="overflow-hidden">
+            <div className="border-b border-[#DFE7E3] px-5 py-4">
+              <h2 className="text-base font-semibold text-[#172B2A]">
+                Verified Source Values
+              </h2>
+            </div>
+            <div className="overflow-x-auto max-h-[480px]">
+              <table className="min-w-full divide-y divide-[#DFE7E3] text-sm">
+                <thead className="sticky top-0 z-10 bg-[#F7FAF9] text-left text-xs font-medium text-[#64748B]">
+                  <tr>
+                    <th className="px-5 py-3">Bank</th>
+                    <th className="px-5 py-3">Financial Year</th>
+                    <th className="px-5 py-3">Period End</th>
+                    <th className="px-5 py-3">Basis</th>
+                    <th className="px-5 py-3 text-right">Value</th>
+                    <th className="px-5 py-3">Source Page</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DFE7E3] bg-white">
+                  {data.rows.map((row) => (
+                    <tr
+                      key={`${row.bank_slug}-${row.financial_year_label}-${row.metric_code}`}
+                      className="hover:bg-[#F7FAF9] transition-colors"
+                    >
+                      <td className="px-5 py-3 font-medium text-[#172B2A]">
+                        {row.bank_name}
+                      </td>
+                      <td className="px-5 py-3 text-[#64748B]">
+                        {row.financial_year_label}
+                      </td>
+                      <td className="px-5 py-3 text-[#64748B] tabular-nums">
+                        {row.period_end}
+                      </td>
+                      <td className="px-5 py-3">
+                        <StatusBadge status={row.reporting_basis} />
+                      </td>
+                      <td className="px-5 py-3 text-right font-semibold text-[#172B2A] tabular-nums">
+                        {formatExactThousands(
+                          row.value,
+                          row.currency_code,
+                          row.unit_scale,
+                          row.unit_type
+                        )}
+                      </td>
+                      <td className="px-5 py-3">
+                        {row.evidence_pages[0] ? (
+                          <Link
+                            href={`/reports/${row.annual_report_id}?page=${row.evidence_pages[0]}`}
+                            className="text-xs font-medium text-[#0F766E] hover:text-[#0D9488] hover:underline"
+                          >
+                            Report #{row.annual_report_id} · p.{' '}
+                            {row.evidence_pages[0]}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

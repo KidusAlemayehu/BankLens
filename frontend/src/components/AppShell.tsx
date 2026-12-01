@@ -11,7 +11,6 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   MessageSquareText,
-  ShieldCheck,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -19,7 +18,7 @@ const NAV_ITEMS = [
   { href: '/banks', label: 'Banks', icon: Building2 },
   { href: '/compare', label: 'Compare', icon: GitCompareArrows },
   { href: '/reports', label: 'Reports', icon: FileText },
-  { href: '/assistant', label: 'AI Assistant', icon: MessageSquareText },
+  { href: '/assistant', label: 'Assistant', icon: MessageSquareText },
   { href: '/methodology', label: 'Methodology', icon: BookOpen },
 ];
 
@@ -27,24 +26,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-white">
+    <div className="min-h-screen bg-[#F7FAF9] text-[#172B2A] flex flex-col">
+      <header className="sticky top-0 z-30 border-b border-[#DFE7E3] bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              <BarChart3 className="h-4 w-4" />
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-md py-0.5 text-[#172B2A]"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DFE7E3] bg-[#E7EFEC] text-[#0D9488]">
+              <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight leading-none">
+              <div className="text-[15px] font-semibold tracking-tight leading-none text-[#172B2A]">
                 BankLens
               </div>
-              <div className="text-[11px] text-slate-400">
-                Audited Financial Intelligence
+              <div className="mt-0.5 text-[11px] text-[#64748B] leading-none">
+                Financial Intelligence
               </div>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+          <nav
+            className="hidden md:flex items-center gap-1"
+            aria-label="Main navigation"
+          >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -56,27 +61,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
                     active
-                      ? 'bg-slate-800 text-white'
-                      : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                      ? 'bg-[#E7EFEC] text-[#0F766E]'
+                      : 'text-[#64748B] hover:bg-[#F7FAF9] hover:text-[#172B2A]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? 'text-[#0D9488]' : 'text-[#94A3B8]'
+                    }`}
+                    strokeWidth={1.75}
+                  />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>9 Verified Reports</span>
+          <div className="hidden lg:flex items-center gap-2 text-xs text-[#64748B]">
+            <span className="h-2 w-2 rounded-full bg-[#15803D]" aria-hidden="true" />
+            <span>Audited Corpus</span>
           </div>
         </div>
 
         <nav
-          className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-slate-800 px-3 py-2"
+          className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-[#DFE7E3] bg-[#F7FAF9] px-3 py-2"
           aria-label="Mobile navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -88,8 +99,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium ${
-                  active ? 'bg-slate-800 text-white' : 'text-slate-300'
+                aria-current={active ? 'page' : undefined}
+                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#E7EFEC] text-[#0F766E]'
+                    : 'text-[#64748B] hover:text-[#172B2A]'
                 }`}
               >
                 {item.label}
@@ -99,17 +113,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         {children}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-xs text-slate-500">
+      <footer className="border-t border-[#DFE7E3] bg-white py-4 text-xs text-[#64748B]">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>
-            BankLens — Deterministic Financial Analysis & Grounded Hybrid RAG
+            BankLens — Deterministic Financial Analysis &amp; Source-Grounded Research
           </span>
           <span>
-            Figures preserve original reporting currency, unit scale, and basis.
+            All reported figures preserve original currency, unit scale, and reporting basis.
           </span>
         </div>
       </footer>

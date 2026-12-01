@@ -32,10 +32,10 @@ export default async function ReportDetailPage({
     <div className="space-y-4">
       <Link
         href="/reports"
-        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#172B2A]"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Report Library
+        <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span>Back to Report Library</span>
       </Link>
 
       <ReportViewerClient

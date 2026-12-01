@@ -2,6 +2,7 @@ import React from 'react';
 import { apiFetch } from '@/lib/api';
 import { DashboardOverviewPayload } from '@/lib/types';
 import { OverviewClient } from '@/components/OverviewClient';
+import { NoticeBanner } from '@/components/ui/Primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,9 @@ export default async function HomePage() {
 
   if (loadError || !overview) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-rose-900">
-        <h1 className="text-lg font-semibold">Unable to load BankLens overview</h1>
-        <p className="mt-1 text-sm">{loadError ?? 'No overview data available.'}</p>
-      </div>
+      <NoticeBanner tone="negative" title="Unable to load BankLens overview:">
+        {loadError ?? 'No overview data available.'}
+      </NoticeBanner>
     );
   }
 

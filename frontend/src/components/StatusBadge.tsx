@@ -6,22 +6,26 @@ interface StatusBadgeProps {
 }
 
 const STYLES: Record<string, string> = {
-  verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  extracted: 'bg-sky-50 text-sky-700 border-sky-200',
-  pending_review: 'bg-amber-50 text-amber-700 border-amber-200',
-  needs_clarification: 'bg-amber-50 text-amber-700 border-amber-200',
-  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
-  reported: 'bg-slate-100 text-slate-700 border-slate-200',
-  derived: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  bank_only: 'bg-slate-100 text-slate-700 border-slate-200',
-  consolidated: 'bg-violet-50 text-violet-700 border-violet-200',
+  verified: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+  extracted: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  pending_review: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  needs_clarification: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  rejected: 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]',
+  reported: 'bg-[#E7EFEC] text-[#172B2A] border-[#DFE7E3]',
+  derived: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  bank_only: 'bg-[#F7FAF9] text-[#64748B] border-[#DFE7E3]',
+  consolidated: 'bg-[#E6F4F2] text-[#0F766E] border-[#B2DFDB]',
+  numerical: 'bg-[#E6F4F2] text-[#0F766E] border-[#B2DFDB]',
+  narrative: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  mixed: 'bg-[#E7EFEC] text-[#172B2A] border-[#DFE7E3]',
 };
 
 export function StatusBadge({ status, label }: StatusBadgeProps) {
-  const cls = STYLES[status] ?? 'bg-slate-100 text-slate-700 border-slate-200';
+  const cls =
+    STYLES[status] ?? 'bg-[#F7FAF9] text-[#64748B] border-[#DFE7E3]';
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${cls}`}
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${cls}`}
     >
       {label ?? status.replaceAll('_', ' ')}
     </span>

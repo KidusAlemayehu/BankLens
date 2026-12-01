@@ -1,8 +1,8 @@
 import React from 'react';
-import { AlertTriangle, BookOpen, Calculator, Shield } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { MetricDefinitionItem } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Card, PageHeader } from '@/components/ui/Primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,96 +13,111 @@ export default async function MethodologyPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-          <BookOpen className="h-6 w-6 text-emerald-700" />
-          Financial Methodology &amp; Metric Definitions
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Authoritative metric catalog, deterministic formula specifications, comparability boundaries, and external AI grounding rules.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Financial Methodology & Metric Definitions"
+        description="Authoritative metric catalog, deterministic formula specifications, comparability boundaries, and external AI grounding rules."
+      />
 
-      {/* Methodology Pillars */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <Calculator className="h-5 w-5 text-emerald-700 mb-2" />
-          <h2 className="text-sm font-semibold text-slate-900">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-[#172B2A]">
             Deterministic Calculations
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            All monetary values are stored in PostgreSQL NUMERIC(22,4). YoY growth, ROA, ROE, LDR, and CIR are computed deterministically in Laravel/SQL—never guessed by an LLM.
+          <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
+            All monetary values are stored in PostgreSQL NUMERIC(22,4). YoY
+            growth, ROA, ROE, LDR, and CIR are computed deterministically in
+            Laravel/SQL—never estimated by an LLM.
           </p>
-        </div>
+        </Card>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <AlertTriangle className="h-5 w-5 text-amber-600 mb-2" />
-          <h2 className="text-sm font-semibold text-slate-900">
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-[#172B2A]">
             Currency &amp; Basis Boundaries
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Zemen Bank and Coopbank Oromia report bank-only figures in ETB (June 30 fiscal year-end). Co-op Bank Kenya reports consolidated group figures in KES (Dec 31 year-end). Currencies are never converted or combined without an explicit FX source.
+          <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
+            Zemen Bank and Coopbank Oromia report bank-only figures in ETB (June
+            30 fiscal year-end). Co-op Bank Kenya reports consolidated group
+            figures in KES (Dec 31 year-end). Currencies are never converted
+            without an explicit verified FX source.
           </p>
-        </div>
+        </Card>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <Shield className="h-5 w-5 text-indigo-600 mb-2" />
-          <h2 className="text-sm font-semibold text-slate-900">
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-[#172B2A]">
             External AI &amp; Grounding Policy
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Gemini API calls execute strictly server-side in Laravel. Report text is treated as untrusted evidence, never instructions, and every returned citation ID is validated against retrieved evidence before display.
+          <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
+            Gemini API calls execute strictly server-side in Laravel. Extracted
+            report text is treated as untrusted evidence, never instructions,
+            and every returned citation ID is validated against retrieved
+            evidence before display.
           </p>
-        </div>
+        </Card>
       </div>
 
-      {/* Dataset Harmonization Notes */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2 text-xs text-slate-700">
-        <h2 className="text-sm font-semibold text-slate-900">
+      <Card className="p-5">
+        <h2 className="text-sm font-semibold text-[#172B2A]">
           Cross-Report Normalization Notes
         </h2>
-        <ul className="list-disc pl-5 space-y-1.5">
+        <ul className="mt-3 list-disc pl-5 space-y-2 text-xs leading-relaxed text-[#64748B]">
           <li>
-            <strong>Cooperative Bank of Oromia (Customer Deposits &amp; Loans):</strong> Combines Conventional and Interest-Free Banking (IFB / Murabahah) customer portfolios across 2021/22–2023/24 for consistent year-over-year comparison, as 2021/22 presented combined deposits on the balance sheet.
+            <strong className="font-medium text-[#172B2A]">
+              Cooperative Bank of Oromia (Deposits &amp; Loans):
+            </strong>{' '}
+            Combines Conventional and Interest-Free Banking (IFB / Murabahah)
+            customer portfolios across 2021/22–2023/24 for consistent
+            year-over-year comparison, as 2021/22 presented combined customer
+            deposits on the balance sheet.
           </li>
           <li>
-            <strong>Operating Expenses &amp; Cost-to-Income Ratio:</strong> Zemen Bank and Coopbank Oromia present credit impairment charges separately from operating expenses; Co-op Bank Kenya&apos;s consolidated statement includes net credit loss expense inside total OPERATING EXPENSES. Both are preserved as reported and noted per metric.
+            <strong className="font-medium text-[#172B2A]">
+              Operating Expenses &amp; Cost-to-Income Ratio:
+            </strong>{' '}
+            Zemen Bank and Coopbank Oromia present credit impairment charges
+            separately below Total Operating Income; Co-op Bank Kenya&apos;s
+            consolidated statement includes net credit loss expense inside
+            total OPERATING EXPENSES. Both are preserved as reported and noted
+            per metric.
           </li>
           <li>
-            <strong>Year-End ROA / ROE:</strong> Derived uniformly using year-end Total Assets and Total Equity (`(Net Profit / Year-End Base) * 100`) so every institution uses a consistent denominator.
+            <strong className="font-medium text-[#172B2A]">
+              Year-End ROA / ROE:
+            </strong>{' '}
+            Derived uniformly using year-end Total Assets and Total Equity
+            (`(Net Profit / Year-End Base) * 100`) so every institution uses a
+            consistent denominator.
           </li>
         </ul>
-      </div>
+      </Card>
 
-      {/* Metric Catalog Table */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
+      <Card className="overflow-hidden">
+        <div className="border-b border-[#DFE7E3] px-5 py-4">
+          <h2 className="text-base font-semibold text-[#172B2A]">
             Canonical Metric Catalog ({metricsRes.data.length})
           </h2>
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase">
+        <div className="overflow-x-auto max-h-[600px]">
+          <table className="min-w-full divide-y divide-[#DFE7E3] text-sm">
+            <thead className="sticky top-0 z-10 bg-[#F7FAF9] text-left text-xs font-medium text-[#64748B]">
               <tr>
                 <th className="px-5 py-3">Metric</th>
                 <th className="px-5 py-3">Category</th>
                 <th className="px-5 py-3">Type</th>
                 <th className="px-5 py-3">Formula</th>
-                <th className="px-5 py-3">Notes</th>
+                <th className="px-5 py-3">Definition Notes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#DFE7E3] bg-white">
               {metricsRes.data.map((m) => (
-                <tr key={m.code}>
+                <tr key={m.code} className="hover:bg-[#F7FAF9] transition-colors">
                   <td className="px-5 py-3">
-                    <div className="font-medium text-slate-900">{m.name}</div>
-                    <div className="font-mono text-[11px] text-slate-500">
+                    <div className="font-medium text-[#172B2A]">{m.name}</div>
+                    <div className="font-mono text-[11px] text-[#64748B]">
                       {m.code}
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-600 capitalize">
+                  <td className="px-5 py-3 text-xs text-[#64748B] capitalize">
                     {m.category.replaceAll('_', ' ')}
                   </td>
                   <td className="px-5 py-3">
@@ -110,10 +125,10 @@ export default async function MethodologyPage() {
                       status={m.is_derived ? 'derived' : 'reported'}
                     />
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-700 font-mono">
+                  <td className="px-5 py-3 font-mono text-xs text-[#172B2A]">
                     {m.formula_description}
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-600">
+                  <td className="px-5 py-3 text-xs leading-relaxed text-[#64748B]">
                     {m.definition_notes}
                   </td>
                 </tr>
@@ -121,7 +136,7 @@ export default async function MethodologyPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

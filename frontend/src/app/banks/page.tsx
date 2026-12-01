@@ -1,9 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, Building2, Calendar, Globe } from 'lucide-react';
+import { ArrowRight, Calendar, Globe } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { BankSummary } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Card, PageHeader } from '@/components/ui/Primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,56 +14,52 @@ export default async function BanksDirectoryPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Banks Directory
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Three institutions across three consecutive financial years with verified annual report provenance.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Banks Directory"
+        description="Three institutions across three consecutive financial years with verified annual report provenance."
+      />
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
         {response.data.map((bank) => (
-          <div
-            key={bank.slug}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between"
-          >
+          <Card key={bank.slug} className="p-5 flex flex-col justify-between">
             <div>
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                    <Building2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900">
-                      {bank.name}
-                    </h2>
-                    <div className="text-xs text-slate-500">
-                      {bank.country} • {bank.currency_code}
-                    </div>
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#172B2A]">
+                    {bank.name}
+                  </h2>
+                  <div className="mt-1 text-xs text-[#64748B]">
+                    {bank.country} · Reporting currency: {bank.currency_code}
                   </div>
                 </div>
+                <span className="inline-flex items-center rounded-md border border-[#DFE7E3] bg-[#F7FAF9] px-2 py-0.5 text-[11px] font-medium text-[#172B2A]">
+                  {bank.currency_code}
+                </span>
               </div>
 
-              <p className="mt-3 text-sm text-slate-600">{bank.notes}</p>
+              {bank.notes && (
+                <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+                  {bank.notes}
+                </p>
+              )}
 
-              <div className="mt-4 space-y-1.5 text-xs text-slate-600">
+              <div className="mt-4 space-y-1.5 text-xs text-[#64748B]">
                 <div className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  <Calendar className="h-3.5 w-3.5 text-[#94A3B8]" strokeWidth={1.75} />
                   <span>
-                    Fiscal year end: {bank.fiscal_year_end_month}/{bank.fiscal_year_end_day}
+                    Fiscal year-end: month {bank.fiscal_year_end_month}, day{' '}
+                    {bank.fiscal_year_end_day}
                   </span>
                 </div>
                 {bank.website_url && (
                   <div className="flex items-center gap-1.5">
-                    <Globe className="h-3.5 w-3.5 text-slate-400" />
+                    <Globe className="h-3.5 w-3.5 text-[#94A3B8]" strokeWidth={1.75} />
                     <a
                       href={bank.website_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-emerald-700 hover:underline"
+                      className="text-[#0F766E] hover:text-[#0D9488] hover:underline"
                     >
                       {bank.website_url}
                     </a>
@@ -71,8 +68,8 @@ export default async function BanksDirectoryPage() {
               </div>
 
               {bank.annual_reports && bank.annual_reports.length > 0 && (
-                <div className="mt-4 border-t border-slate-100 pt-3">
-                  <div className="text-xs font-medium text-slate-500 mb-2">
+                <div className="mt-4 border-t border-[#DFE7E3] pt-3">
+                  <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
                     Verified Annual Reports
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -80,7 +77,7 @@ export default async function BanksDirectoryPage() {
                       <Link
                         key={rep.id}
                         href={`/reports/${rep.id}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#DFE7E3] bg-[#F7FAF9] px-2 py-1 text-xs font-medium text-[#172B2A] hover:border-[#0D9488] hover:bg-[#E7EFEC]"
                       >
                         <span>{rep.financial_year_label}</span>
                         <StatusBadge status={rep.verification_status} />
@@ -91,16 +88,16 @@ export default async function BanksDirectoryPage() {
               )}
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-100">
+            <div className="mt-5 border-t border-[#DFE7E3] pt-3">
               <Link
                 href={`/banks/${bank.slug}`}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F766E] hover:text-[#0D9488]"
               >
-                Inspect 3-Year Financials
-                <ArrowRight className="h-4 w-4" />
+                <span>Inspect 3-Year Financials</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </Link>
             </div>
-          </div>
+          </Card>
         ))}
       </div>
     </div>

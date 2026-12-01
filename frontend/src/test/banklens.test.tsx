@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverviewClient } from '@/components/OverviewClient';
 import { CompareClient } from '@/components/CompareClient';
 import { AssistantClient } from '@/components/AssistantClient';
+import { ReportViewerClient } from '@/components/ReportViewerClient';
 import {
+  AnnualReportItem,
   BankSummary,
   ComparisonPayload,
   DashboardOverviewPayload,
   MetricDefinitionItem,
+  ReportPagePayload,
 } from '@/lib/types';
 
 // Mock next/navigation for Client Components
@@ -183,20 +186,22 @@ describe('BankLens Frontend Components', () => {
     expect(screen.getByText(/Currency & Basis Guard Active/i)).toBeInTheDocument();
     expect(screen.getByText('ETB 59.20B')).toBeInTheDocument();
     expect(screen.getByText('KES 743.19B')).toBeInTheDocument();
-    expect(screen.getByText('Verify Balance Sheet (p. 22)')).toHaveAttribute(
+    expect(
+      screen.getByRole('link', { name: 'Verify Balance Sheet (p. 22)' })
+    ).toHaveAttribute(
       'href',
       '/reports/3?page=22'
     );
 
     // Filter to Zemen Bank + incompatible year 2024 -> shows clean empty state
-    fireEvent.change(screen.getByLabelText('Filter by bank'), {
+    fireEvent.change(screen.getByLabelText('Institution'), {
       target: { value: 'zemen-bank' },
     });
-    fireEvent.change(screen.getByLabelText('Filter by financial year'), {
+    fireEvent.change(screen.getByLabelText('Financial Year'), {
       target: { value: '2024' },
     });
     expect(
-      screen.getByText(/No verified periods match the current bank and year filter/i)
+      screen.getByText(/No verified periods match the current filter/i)
     ).toBeInTheDocument();
   });
 
@@ -250,10 +255,79 @@ describe('BankLens Frontend Components', () => {
       screen.getByText(/Incompatible Currency \/ Basis Warning:/i)
     ).toBeInTheDocument();
     expect(screen.getByText("ETB'000 59,200,783")).toBeInTheDocument();
-    expect(screen.getByText('Report #3 • p. 22')).toHaveAttribute(
+    expect(screen.getByText('Report #3 · p. 22')).toHaveAttribute(
       'href',
       '/reports/3?page=22'
     );
+  });
+
+  it('supports PDF viewer zoom, fit modes, download action, and document search', async () => {
+    const sampleReport: AnnualReportItem = {
+      id: 3,
+      bank_id: 1,
+      bank: SAMPLE_BANKS[0],
+      report_key: 'zemen-2023-24',
+      title: 'Zemen Bank S.C. Annual Report 2023/24',
+      financial_year_label: '2023/24',
+      period_start: '2023-07-01',
+      period_end: '2024-06-30',
+      currency_code: 'ETB',
+      unit_scale: 'thousands',
+      reporting_basis: 'bank_only',
+      audit_status: 'audited',
+      auditor_name: 'HST-Audit LLP',
+      source_url: 'https://zemenbank.com/2024.pdf',
+      sha256: 'c222e40f0545e7bc',
+      file_size_bytes: 13160825,
+      downloaded_at: null,
+      page_count: 69,
+      extraction_status: 'extracted',
+      verification_status: 'verified',
+    };
+
+    const samplePage: ReportPagePayload = {
+      report: sampleReport,
+      page_number: 22,
+      text_content: 'Total assets 59,200,783 ETB thousands',
+      tables: [],
+      extraction_method: 'ocr_font_repair',
+      char_count: 38,
+      warnings: [],
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          matches: [{ page_number: 22, snippet: 'Total assets 59,200,783' }],
+        }),
+      })
+    );
+
+    render(<ReportViewerClient report={sampleReport} initialPage={samplePage} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Download Original PDF' })
+    ).toHaveAttribute(
+      'href',
+      'http://localhost:8081/api/v1/reports/3/pdf?download=1'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByText('125%')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fit Page' }));
+    expect(screen.getByText('Page')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Search report...'), {
+      target: { value: 'Total assets' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search report' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/1 matching page\(s\)/i)).toBeInTheDocument();
+    });
   });
 
   it('submits a chat question and renders clickable report page citations', async () => {

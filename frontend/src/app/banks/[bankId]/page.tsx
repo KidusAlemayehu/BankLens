@@ -5,6 +5,7 @@ import { apiFetch, formatExactThousands } from '@/lib/api';
 import { BankPeriodData, BankSummary, ComparabilityInfo } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BankTrendCharts } from '@/components/BankTrendCharts';
+import { Card, PageHeader } from '@/components/ui/Primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,69 +69,76 @@ export default async function BankProfilePage({
   const { bank, periods } = financials;
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-8">
+      <div className="space-y-3">
         <Link
           href="/banks"
-          className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#172B2A]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Banks Directory
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span>Back to Banks Directory</span>
         </Link>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {bank.name}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {bank.country} • Reporting Currency: {bank.currency_code} • {bank.notes}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusBadge status="verified" />
-          </div>
-        </div>
+
+        <PageHeader
+          title={bank.name}
+          description={`${bank.country} · Reporting Currency: ${bank.currency_code}${
+            bank.notes ? ` · ${bank.notes}` : ''
+          }`}
+          actions={<StatusBadge status="verified" />}
+        />
       </div>
 
       <BankTrendCharts periods={periods} currencyCode={bank.currency_code} />
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
+      <Card className="overflow-hidden">
+        <div className="border-b border-[#DFE7E3] px-5 py-4">
+          <h2 className="text-base font-semibold text-[#172B2A]">
             3-Year Verified Financial Statements &amp; Ratios
           </h2>
-          <p className="text-xs text-slate-500">
-            Monetary figures preserved in {bank.currency_code}&apos;000. Click any page citation to inspect the original report page.
+          <p className="mt-0.5 text-xs text-[#64748B]">
+            Monetary figures preserved in {bank.currency_code}&apos;000. Select any page citation to inspect the original report page.
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase">
+        <div className="overflow-x-auto max-h-[640px]">
+          <table className="min-w-full divide-y divide-[#DFE7E3] text-sm">
+            <thead className="sticky top-0 z-10 bg-[#F7FAF9] text-left text-xs font-medium text-[#64748B]">
               <tr>
                 <th className="px-5 py-3">Metric</th>
                 {periods.map((p) => (
-                  <th key={p.financial_year_label} className="px-5 py-3 text-right">
-                    <div>FY {p.financial_year_label}</div>
-                    <div className="text-[10px] font-normal text-slate-400">
-                      {p.reporting_basis} • ended {p.period_end}
+                  <th
+                    key={p.financial_year_label}
+                    className="px-5 py-3 text-right"
+                  >
+                    <div className="font-semibold text-[#172B2A]">
+                      FY {p.financial_year_label}
+                    </div>
+                    <div className="text-[11px] font-normal text-[#64748B]">
+                      {p.reporting_basis.replaceAll('_', ' ')} · ended{' '}
+                      {p.period_end}
                     </div>
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#DFE7E3] bg-white">
               {ORDERED_CODES.map((code) => (
-                <tr key={code} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3 font-medium text-slate-800">
+                <tr
+                  key={code}
+                  className="hover:bg-[#F7FAF9] transition-colors"
+                >
+                  <td className="px-5 py-3 font-medium text-[#172B2A]">
                     {METRIC_LABELS[code] ?? code}
                   </td>
                   {periods.map((p) => {
                     const item = p.metrics[code];
                     const ev = item?.evidence?.[0];
                     return (
-                      <td key={p.financial_year_label} className="px-5 py-3 text-right tabular-nums">
-                        <div className="font-medium text-slate-900">
+                      <td
+                        key={p.financial_year_label}
+                        className="px-5 py-3 text-right tabular-nums"
+                      >
+                        <div className="font-medium text-[#172B2A]">
                           {item
                             ? formatExactThousands(
                                 item.value,
@@ -143,7 +151,7 @@ export default async function BankProfilePage({
                         {ev && (
                           <Link
                             href={`/reports/${ev.annual_report_id}?page=${ev.page_number}`}
-                            className="text-[11px] text-emerald-700 hover:underline"
+                            className="text-[11px] font-medium text-[#0F766E] hover:text-[#0D9488] hover:underline"
                           >
                             p. {ev.page_number} ({item.value_type})
                           </Link>
@@ -156,10 +164,10 @@ export default async function BankProfilePage({
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900 mb-3">
+      <Card className="p-5">
+        <h2 className="mb-4 text-base font-semibold text-[#172B2A]">
           Source Annual Reports ({reportsRes.data.length})
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -167,23 +175,27 @@ export default async function BankProfilePage({
             <Link
               key={rep.id}
               href={`/reports/${rep.id}`}
-              className="rounded-lg border border-slate-200 p-4 hover:border-emerald-400 hover:bg-emerald-50/30 transition-colors"
+              className="rounded-lg border border-[#DFE7E3] bg-[#F7FAF9] p-4 hover:border-[#0D9488] hover:bg-[#E7EFEC]/60 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                  <FileText className="h-4 w-4 text-slate-500" />
-                  FY {rep.financial_year_label}
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#172B2A]">
+                  <FileText
+                    className="h-4 w-4 text-[#0D9488]"
+                    strokeWidth={1.75}
+                  />
+                  <span>FY {rep.financial_year_label}</span>
                 </span>
                 <StatusBadge status={rep.verification_status} />
               </div>
-              <div className="mt-1 text-xs text-slate-600">{rep.title}</div>
-              <div className="mt-2 text-[11px] text-slate-500">
-                {rep.page_count} pages • {rep.reporting_basis} • SHA-256: {rep.sha256.slice(0, 12)}...
+              <div className="mt-1.5 text-xs text-[#172B2A]">{rep.title}</div>
+              <div className="mt-2 text-[11px] text-[#64748B] font-mono">
+                {rep.page_count} pp · {rep.reporting_basis} ·{' '}
+                {rep.sha256.slice(0, 12)}
               </div>
             </Link>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

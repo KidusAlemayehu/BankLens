@@ -1,16 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* 60% Primary surfaces */
+  --bl-bg-primary: #F7FAF9;
+  /* 30% Secondary surfaces */
+  --bl-bg-secondary: #E7EFEC;
+  --bl-surface-card: #FFFFFF;
+  --bl-border: #DFE7E3;
+  /* 10% Brand accent */
+  --bl-accent: #0D9488;
+  --bl-accent-hover: #0F766E;
+  --bl-accent-soft: #E6F4F2;
+  /* Text hierarchy */
+  --bl-text-primary: #172B2A;
+  --bl-text-secondary: #64748B;
+  --bl-text-muted: #94A3B8;
+  /* Semantic colors */
+  --bl-positive: #15803D;
+  --bl-positive-bg: #F0FDF4;
+  --bl-positive-border: #BBF7D0;
+  --bl-negative: #DC2626;
+  --bl-negative-bg: #FEF2F2;
+  --bl-negative-border: #FECACA;
+  --bl-warning: #D97706;
+  --bl-warning-bg: #FFFBEB;
+  --bl-warning-border: #FDE68A;
+  --bl-info: #3B82F6;
+  --bl-info-bg: #EFF6FF;
+  --bl-info-border: #BFDBFE;
 }
 
+@theme inline {
+  --color-background: var(--bl-bg-primary);
+  --color-foreground: var(--bl-text-primary);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  background-color: var(--bl-bg-primary);
+  color: var(--bl-text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Consistent accessible focus outline */
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: 2px;
 }

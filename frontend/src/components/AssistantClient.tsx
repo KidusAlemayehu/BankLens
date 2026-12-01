@@ -3,13 +3,10 @@
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Bot,
   ExternalLink,
   Loader2,
   MessageSquarePlus,
   Send,
-  Sparkles,
-  User,
 } from 'lucide-react';
 import {
   BankSummary,
@@ -18,6 +15,7 @@ import {
 } from '@/lib/types';
 import { apiFetch } from '@/lib/api';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Card, NoticeBanner, PageHeader } from '@/components/ui/Primitives';
 
 interface AssistantClientProps {
   banks: BankSummary[];
@@ -122,214 +120,261 @@ export function AssistantClient({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-      {/* Sidebar */}
-      <aside className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-1 flex flex-col gap-4">
-        <button
-          type="button"
-          onClick={startNewChat}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-        >
-          <MessageSquarePlus className="h-4 w-4" />
-          New Analysis Session
-        </button>
+    <div className="space-y-6">
+      <PageHeader
+        title="Financial Research Assistant"
+        description="Numerical questions query verified PostgreSQL facts and deterministic formulas; narrative questions retrieve annual report evidence with page-level source citations."
+      />
 
-        <div className="space-y-2 border-t border-slate-100 pt-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Retrieval Filters
-          </div>
-          <select
-            aria-label="Assistant bank filter"
-            value={bankFilter}
-            onChange={(e) => setBankFilter(e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+        {/* Research Controls & Session History */}
+        <Card className="p-4 lg:col-span-1 flex flex-col gap-5 h-fit">
+          <button
+            type="button"
+            onClick={startNewChat}
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#0D9488] px-3 text-xs font-medium text-white hover:bg-[#0F766E] transition-colors"
           >
-            <option value="">All Banks</option>
-            {banks.map((b) => (
-              <option key={b.slug} value={b.slug}>
-                {b.short_name} ({b.currency_code})
-              </option>
-            ))}
-          </select>
+            <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} />
+            <span>New Analysis Session</span>
+          </button>
 
-          <select
-            aria-label="Assistant year filter"
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
-          >
-            <option value="">All Periods</option>
-            <option value="2021/22">2021/22 (ET)</option>
-            <option value="2022/23">2022/23 (ET)</option>
-            <option value="2023/24">2023/24 (ET)</option>
-            <option value="2022">2022 (KE)</option>
-            <option value="2023">2023 (KE)</option>
-            <option value="2024">2024 (KE)</option>
-          </select>
-        </div>
-
-        <div className="space-y-1.5 border-t border-slate-100 pt-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Recent Conversations
-          </div>
-          {conversations.length === 0 ? (
-            <p className="text-xs text-slate-400">No saved sessions yet.</p>
-          ) : (
-            <div className="space-y-1 max-h-72 overflow-auto">
-              {conversations.map((conv) => (
-                <button
-                  key={conv.id}
-                  type="button"
-                  onClick={() => loadConversation(conv.id)}
-                  className={`w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
-                    conversationId === conv.id
-                      ? 'bg-emerald-50 font-medium text-emerald-900 border border-emerald-200'
-                      : 'text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="truncate">{conv.title}</div>
-                </button>
-              ))}
+          <div className="space-y-3 border-t border-[#DFE7E3] pt-4">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
+              Scope Filters
             </div>
-          )}
-        </div>
-      </aside>
 
-      {/* Main Chat Panel */}
-      <section className="rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-3 flex flex-col min-h-[620px]">
-        <div className="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-600" />
-              BankLens Hybrid RAG Assistant
-            </h1>
-            <p className="text-xs text-slate-500">
-              Numerical questions route to verified SQL + deterministic formulas; narrative questions retrieve report chunks with page citations.
-            </p>
+            <div>
+              <label
+                htmlFor="assistant-bank-filter"
+                className="block text-xs text-[#64748B] mb-1"
+              >
+                Institution
+              </label>
+              <select
+                id="assistant-bank-filter"
+                aria-label="Assistant bank filter"
+                value={bankFilter}
+                onChange={(e) => setBankFilter(e.target.value)}
+                className="h-9 w-full rounded-lg border border-[#DFE7E3] bg-white px-2.5 text-xs text-[#172B2A]"
+              >
+                <option value="">All Banks</option>
+                {banks.map((b) => (
+                  <option key={b.slug} value={b.slug}>
+                    {b.short_name} ({b.currency_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="assistant-year-filter"
+                className="block text-xs text-[#64748B] mb-1"
+              >
+                Financial Year
+              </label>
+              <select
+                id="assistant-year-filter"
+                aria-label="Assistant year filter"
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="h-9 w-full rounded-lg border border-[#DFE7E3] bg-white px-2.5 text-xs text-[#172B2A]"
+              >
+                <option value="">All Periods</option>
+                <option value="2021/22">2021/22 (ET)</option>
+                <option value="2022/23">2022/23 (ET)</option>
+                <option value="2023/24">2023/24 (ET)</option>
+                <option value="2022">2022 (KE)</option>
+                <option value="2023">2023 (KE)</option>
+                <option value="2024">2024 (KE)</option>
+              </select>
+            </div>
           </div>
-        </div>
 
-        <div className="flex-1 overflow-auto p-5 space-y-5">
-          {messages.length === 0 ? (
-            <div className="space-y-4 py-6">
-              <div className="text-sm font-medium text-slate-700">
-                Suggested analytical prompts:
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {SUGGESTED_QUESTIONS.map((q) => (
+          <div className="space-y-2 border-t border-[#DFE7E3] pt-4">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
+              Saved Sessions
+            </div>
+            {conversations.length === 0 ? (
+              <p className="text-xs text-[#94A3B8]">No saved sessions yet.</p>
+            ) : (
+              <div className="space-y-1 max-h-72 overflow-auto">
+                {conversations.map((conv) => (
                   <button
-                    key={q}
+                    key={conv.id}
                     type="button"
-                    onClick={() => submitQuestion(q)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-xs text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 transition-colors"
+                    onClick={() => loadConversation(conv.id)}
+                    className={`w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
+                      conversationId === conv.id
+                        ? 'border border-[#0D9488] bg-[#E6F4F2] font-medium text-[#0F766E]'
+                        : 'text-[#64748B] hover:bg-[#F7FAF9] hover:text-[#172B2A]'
+                    }`}
                   >
-                    {q}
+                    <div className="truncate">{conv.title}</div>
                   </button>
                 ))}
               </div>
-            </div>
-          ) : (
-            messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-3 ${
-                  msg.role === 'user' ? 'justify-end' : 'justify-start'
-                }`}
-              >
-                <div
-                  className={`max-w-3xl rounded-xl px-4 py-3 text-sm ${
-                    msg.role === 'user'
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-900'
-                  }`}
-                >
-                  <div className="mb-1.5 flex items-center gap-2 text-[11px] opacity-75">
-                    {msg.role === 'user' ? (
-                      <>
-                        <User className="h-3.5 w-3.5" />
-                        <span>Analyst</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bot className="h-3.5 w-3.5 text-emerald-700" />
-                        <span>BankLens Assistant</span>
-                        {msg.intent && (
-                          <StatusBadge status="derived" label={msg.intent} />
-                        )}
-                      </>
-                    )}
-                  </div>
+            )}
+          </div>
+        </Card>
 
-                  <div className="whitespace-pre-wrap leading-relaxed">
-                    {msg.content}
-                  </div>
-
-                  {msg.citations && msg.citations.length > 0 && (
-                    <div className="mt-3 border-t border-slate-200 pt-2.5 space-y-1.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Verified Source References
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {msg.citations.map((cit) => (
-                          <Link
-                            key={`${cit.source_id}-${cit.annual_report_id}-${cit.page_number}`}
-                            href={`/reports/${cit.annual_report_id}?page=${cit.page_number}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                          >
-                            <span>[{cit.source_id}]</span>
-                            <span>
-                              {cit.bank_name} ({cit.financial_year_label}) p.{' '}
-                              {cit.page_number}
-                            </span>
-                            <ExternalLink className="h-3 w-3" />
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+        {/* Research Transcript Workspace */}
+        <Card className="lg:col-span-3 flex flex-col min-h-[600px]">
+          <div className="flex-1 overflow-auto p-5 space-y-5">
+            {messages.length === 0 ? (
+              <div className="space-y-4 py-4">
+                <div className="text-sm font-medium text-[#172B2A]">
+                  Suggested Research Prompts
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {SUGGESTED_QUESTIONS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => submitQuestion(q)}
+                      className="rounded-lg border border-[#DFE7E3] bg-[#F7FAF9] p-3.5 text-left text-xs leading-relaxed text-[#172B2A] hover:border-[#0D9488] hover:bg-[#E7EFEC]/60 transition-colors"
+                    >
+                      {q}
+                    </button>
+                  ))}
                 </div>
               </div>
-            ))
-          )}
+            ) : (
+              messages.map((msg) => {
+                const isUser = msg.role === 'user';
+                const mode = String(msg.metadata?.mode ?? '');
 
-          {loading && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-              <span>Running deterministic queries &amp; retrieving report evidence...</span>
-            </div>
-          )}
+                if (isUser) {
+                  return (
+                    <div
+                      key={msg.id}
+                      className="rounded-lg border border-[#DFE7E3] bg-[#E7EFEC]/70 px-4 py-3"
+                    >
+                      <div className="text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
+                        Analyst Query
+                      </div>
+                      <div className="mt-1 text-sm font-medium text-[#172B2A]">
+                        {msg.content}
+                      </div>
+                    </div>
+                  );
+                }
 
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-              {error}
-            </div>
-          )}
-        </div>
+                return (
+                  <article
+                    key={msg.id}
+                    className="rounded-lg border border-[#DFE7E3] border-l-4 border-l-[#0D9488] bg-white p-5 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE7E3] pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#172B2A]">
+                          BankLens Research Response
+                        </span>
+                        {msg.intent && <StatusBadge status={msg.intent} />}
+                      </div>
+                      <span className="text-[11px] text-[#64748B]">
+                        {msg.metadata?.gemini_used
+                          ? 'Grounded Synthesis'
+                          : mode === 'insufficient_evidence'
+                          ? 'Insufficient Evidence'
+                          : 'Deterministic SQL & Excerpt Mode'}
+                      </span>
+                    </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitQuestion();
-          }}
-          className="border-t border-slate-200 p-4 flex items-center gap-2"
-        >
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a numerical, narrative, or mixed question about Zemen, Coopbank Oromia, or Co-op Bank Kenya..."
-            className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={loading || question.trim().length < 3}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                    {mode === 'insufficient_evidence' ? (
+                      <NoticeBanner tone="warning" title="Insufficient Evidence:">
+                        {msg.content}
+                      </NoticeBanner>
+                    ) : (
+                      <div className="whitespace-pre-wrap text-sm leading-relaxed text-[#172B2A]">
+                        {msg.content}
+                      </div>
+                    )}
+
+                    {msg.citations && msg.citations.length > 0 && (
+                      <div className="border-t border-[#DFE7E3] pt-3 space-y-2">
+                        <div className="text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
+                          Source Traceability ({msg.citations.length})
+                        </div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {msg.citations.map((cit) => (
+                            <Link
+                              key={`${cit.source_id}-${cit.annual_report_id}-${cit.page_number}`}
+                              href={`/reports/${cit.annual_report_id}?page=${cit.page_number}`}
+                              className="flex items-start justify-between gap-2 rounded-lg border border-[#DFE7E3] bg-[#F7FAF9] px-3 py-2 text-xs hover:border-[#0D9488] hover:bg-[#E7EFEC]/60 transition-colors"
+                            >
+                              <div>
+                                <div className="font-semibold text-[#0F766E]">
+                                  [{cit.source_id}] {cit.bank_name} (
+                                  {cit.financial_year_label}) p.{' '}
+                                  {cit.page_number}
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#64748B] line-clamp-1">
+                                  {cit.report_title}
+                                </div>
+                              </div>
+                              <ExternalLink
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]"
+                                strokeWidth={1.75}
+                              />
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })
+            )}
+
+            {loading && (
+              <div className="flex items-center gap-2 text-xs text-[#64748B]">
+                <Loader2
+                  className="h-4 w-4 animate-spin text-[#0D9488]"
+                  strokeWidth={1.75}
+                />
+                <span>
+                  Running deterministic queries and retrieving report evidence...
+                </span>
+              </div>
+            )}
+
+            {error && (
+              <NoticeBanner tone="negative" title="Request Failed:">
+                {error}
+              </NoticeBanner>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitQuestion();
+            }}
+            className="border-t border-[#DFE7E3] bg-[#F7FAF9] p-4 flex items-center gap-2.5 rounded-b-[10px]"
           >
-            <Send className="h-4 w-4" />
-            Ask
-          </button>
-        </form>
-      </section>
+            <label htmlFor="assistant-query-input" className="sr-only">
+              Ask a financial analysis question
+            </label>
+            <input
+              id="assistant-query-input"
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask a numerical, narrative, or mixed question about Zemen, Coopbank Oromia, or Co-op Bank Kenya..."
+              className="h-10 flex-1 rounded-lg border border-[#DFE7E3] bg-white px-3.5 text-sm text-[#172B2A] placeholder:text-[#94A3B8]"
+            />
+            <button
+              type="submit"
+              disabled={loading || question.trim().length < 3}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0D9488] px-4 text-sm font-medium text-white hover:bg-[#0F766E] disabled:opacity-50 transition-colors"
+            >
+              <Send className="h-4 w-4" strokeWidth={1.75} />
+              <span>Ask</span>
+            </button>
+          </form>
+        </Card>
+      </div>
     </div>
   );
 }
