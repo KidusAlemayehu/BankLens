@@ -6,6 +6,7 @@ use App\Models\AnnualReport;
 use App\Models\IngestionJob;
 use App\Models\ReportPage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -36,15 +37,57 @@ class ReportIngestionService
         return $real;
     }
 
-    public function runPythonExtraction(AnnualReport $report, ?IngestionJob $job = null): array
+    public function resolveSafeReportPdfPath(AnnualReport $report): string
     {
-        $dataRoot = realpath((string) config('banklens.data_root'));
-        if ($dataRoot === false) {
-            throw new RuntimeException('Configured data_root does not exist.');
+        if ($report->storage_disk === config('banklens.uploads.disk', 'reports_private') && ! empty($report->stored_filename)) {
+            $disk = Storage::disk($report->storage_disk);
+            $filename = basename($report->stored_filename);
+            if ($filename !== $report->stored_filename || ! $disk->exists($filename)) {
+                throw new InvalidArgumentException('Uploaded report file not found in private storage.');
+            }
+
+            $root = realpath($disk->path(''));
+            $full = realpath($disk->path($filename));
+            if ($root === false || $full === false || ! str_starts_with($full, $root . DIRECTORY_SEPARATOR)) {
+                throw new InvalidArgumentException('Path traversal outside private storage disk is forbidden.');
+            }
+
+            return $full;
         }
 
-        $pdfPath = $this->resolveSafePdfPath($report);
-        $outJsonl = $dataRoot . '/extracted/' . $report->report_key . '.jsonl';
+        $dataRoot = realpath((string) config('banklens.data_root'));
+        $localPath = (string) $report->local_path;
+        if (str_starts_with($localPath, 'data/')) {
+            $localPath = substr($localPath, 5);
+        }
+
+        return $this->resolveSafeDataPath($dataRoot . '/' . ltrim($localPath, '/'));
+    }
+
+    public function runPythonExtraction(AnnualReport $report, ?IngestionJob $job = null): array
+    {
+        $report->update(['extraction_status' => 'extracting']);
+
+        $isPrivateUpload = $report->storage_disk === config('banklens.uploads.disk', 'reports_private')
+            && ! empty($report->stored_filename);
+
+        if ($isPrivateUpload) {
+            $disk = Storage::disk($report->storage_disk);
+            $disk->makeDirectory('extracted');
+            $allowedRoot = realpath($disk->path(''));
+            if ($allowedRoot === false) {
+                throw new RuntimeException('Private reports storage root does not exist.');
+            }
+            $pdfPath = $this->resolveSafeReportPdfPath($report);
+            $outJsonl = $allowedRoot . '/extracted/' . basename($report->report_key) . '.jsonl';
+        } else {
+            $allowedRoot = realpath((string) config('banklens.data_root'));
+            if ($allowedRoot === false) {
+                throw new RuntimeException('Configured data_root does not exist.');
+            }
+            $pdfPath = $this->resolveSafeReportPdfPath($report);
+            $outJsonl = $allowedRoot . '/extracted/' . basename($report->report_key) . '.jsonl';
+        }
 
         $python = (string) config('banklens.extractor_python');
         $script = (string) config('banklens.extractor_script');
@@ -60,7 +103,7 @@ class ReportIngestionService
             '--report-id',
             $report->report_key,
             '--allowed-root',
-            $dataRoot,
+            $allowedRoot,
         ]);
         $process->setEnv([
             'PYTHONPATH' => dirname($script),
@@ -144,24 +187,16 @@ class ReportIngestionService
         return $count;
     }
 
-    public function markJobFailed(IngestionJob $job, Throwable $e): void
+    public function markJobFailed(IngestionJob $job, Throwable $e, ?AnnualReport $report = null): void
     {
         $job->update([
             'status' => 'failed',
             'error_message' => mb_substr($e->getMessage(), 0, 2000),
             'completed_at' => now(),
         ]);
-    }
 
-    private function resolveSafePdfPath(AnnualReport $report): string
-    {
-        $dataRoot = realpath((string) config('banklens.data_root'));
-        $localPath = $report->local_path;
-        // Support paths stored relative to project root ("data/reports/...") or data_root ("reports/...")
-        if (str_starts_with($localPath, 'data/')) {
-            $localPath = substr($localPath, 5);
+        if ($report !== null) {
+            $report->update(['extraction_status' => 'failed']);
         }
-
-        return $this->resolveSafeDataPath($dataRoot . '/' . ltrim($localPath, '/'));
     }
 }

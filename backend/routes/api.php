@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\ChatController;
 use App\Http\Controllers\Api\V1\ComparisonController;
@@ -7,11 +8,26 @@ use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IngestionController;
 use App\Http\Controllers\Api\V1\MetricController;
+use App\Http\Controllers\Api\V1\MetricVerificationController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\ReportUploadController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class);
+
+    // Lightweight Bearer token authentication for upload, bank registration, and verification workflows
+    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::middleware('auth:api')->group(function (): void {
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        Route::post('/banks', [BankController::class, 'store']);
+        Route::post('/reports/upload', [ReportUploadController::class, 'store'])->middleware('throttle:upload');
+        Route::patch('/reports/{report}/metadata', [ReportController::class, 'updateMetadata']);
+        Route::patch('/reports/{report}/verify', [MetricVerificationController::class, 'verifyReport']);
+        Route::patch('/financial-metrics/{metric}/verify', [MetricVerificationController::class, 'verifyMetric']);
+    });
 
     Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
 
@@ -28,6 +44,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/reports/{report}/pages/{page}', [ReportController::class, 'page'])->whereNumber('page');
     Route::get('/reports/{report}/search', [ReportController::class, 'search']);
     Route::get('/reports/{report}/pdf', [ReportController::class, 'pdf']);
+    Route::get('/reports/{report}/metrics', [ReportController::class, 'metrics']);
+    Route::get('/reports/{report}/jobs', [ReportController::class, 'jobs']);
 
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:chat');
     Route::get('/chat/conversations', [ChatController::class, 'conversations']);

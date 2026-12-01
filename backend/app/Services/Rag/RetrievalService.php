@@ -88,7 +88,14 @@ class RetrievalService
             ->with(['annualReport', 'bank'])
             ->whereNotNull('embedding')
             ->where('embedding_model', $model)
-            ->where('embedding_dimension', $dimensions);
+            ->where('embedding_dimension', $dimensions)
+            ->whereHas('annualReport', function ($q): void {
+                $q->where('verification_status', '!=', 'rejected')
+                    ->where(function ($eligible): void {
+                        $eligible->where('source_type', 'seeded')
+                            ->orWhereNotNull('indexed_at');
+                    });
+            });
 
         if (! empty($filters['annual_report_id'])) {
             $query->where('annual_report_id', (int) $filters['annual_report_id']);
@@ -197,6 +204,12 @@ class RetrievalService
      */
     private function applyMetadataFilters($query, array $filters): void
     {
+        $query->where('ar.verification_status', '!=', 'rejected')
+            ->where(function ($q): void {
+                $q->where('ar.source_type', 'seeded')
+                    ->orWhereNotNull('ar.indexed_at');
+            });
+
         if (! empty($filters['annual_report_id'])) {
             $query->where('dc.annual_report_id', (int) $filters['annual_report_id']);
         }

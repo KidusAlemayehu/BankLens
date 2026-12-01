@@ -27,7 +27,8 @@ class FinancialDataService
             ->orderBy('bank_id');
 
         if (empty($filters['include_unverified'])) {
-            $query->where('verification_status', 'verified');
+            $query->where('verification_status', 'verified')
+                ->whereHas('annualReport', fn ($r) => $r->where('verification_status', '!=', 'rejected'));
         }
 
         if (! empty($filters['bank_slugs'])) {
@@ -175,7 +176,7 @@ class FinancialDataService
             'annual_report_id' => $m->annual_report_id,
             'report_title' => $m->annualReport->title,
             'financial_year_label' => $m->financial_year_label,
-            'period_end' => $m->period_end->format('Y-m-d'),
+            'period_end' => $m->period_end?->format('Y-m-d'),
             'metric_code' => $m->metricDefinition->code,
             'metric_name' => $m->metricDefinition->name,
             'unit_type' => $m->metricDefinition->unit_type,
