@@ -18,15 +18,17 @@ class CandidateMetricExtractorService
     private const LABEL_PATTERNS = [
         'total_assets' => ['total assets'],
         'total_liabilities' => ['total liabilities'],
-        'total_equity' => ['total equity', 'total shareholders equity', 'shareholders equity'],
+        'total_equity' => ['total shareholders equity', 'total equity', 'shareholders equity'],
         'total_deposits' => ['deposits from customers', 'customer deposits', 'total deposits'],
         'loans_and_advances' => ['loans and advances to customers', 'loans and advances'],
-        'interest_income' => ['interest and similar income', 'interest income'],
+        'interest_income' => ['interest income calculated using the effective interest method', 'interest and similar income', 'interest income'],
         'operating_income' => ['total operating income', 'operating income'],
         'operating_expenses' => ['total operating expenses', 'total operating expense', 'operating expenses'],
         'profit_before_tax' => ['profit before tax', 'profit before taxation', 'profit before income tax'],
         'net_profit' => ['profit for the year', 'profit after tax', 'profit after taxation', 'profit after income tax', 'net profit'],
     ];
+
+    private const EXPENSE_CODES = ['operating_expenses'];
 
     /**
      * Scan extracted report pages/tables and create pending_review candidate metrics with source evidence.
@@ -49,6 +51,20 @@ class CandidateMetricExtractorService
                 $detectedScale = 'millions';
             }
 
+            $lower = mb_strtolower($text);
+            $isPrimaryStatement = str_contains($lower, 'statement of financial position')
+                || str_contains($lower, 'statements of financial position')
+                || str_contains($lower, 'statement of profit or loss')
+                || str_contains($lower, 'income statements')
+                || str_contains($lower, 'income statement');
+
+            $isNotePage = str_contains($lower, 'notes to the financial statements')
+                || str_contains($lower, 'classification and measurement');
+
+            if ($isNotePage && ! $isPrimaryStatement) {
+                continue;
+            }
+
             // 1. Inspect structured pdfplumber tables first
             $tables = is_array($page->tables_json) ? $page->tables_json : [];
             foreach ($tables as $tbl) {
@@ -68,8 +84,9 @@ class CandidateMetricExtractorService
 
                     $parsed = $this->extractFirstNumericFromRow(array_slice($row, 1));
                     if ($parsed !== null) {
+                        $val = in_array($code, self::EXPENSE_CODES, true) ? abs($parsed['value']) : $parsed['value'];
                         $found[$code] = [
-                            'value' => $parsed['value'],
+                            'value' => $val,
                             'raw_text' => $parsed['raw'],
                             'original_label' => mb_substr($label, 0, 250),
                             'page_number' => $page->page_number,
@@ -80,32 +97,63 @@ class CandidateMetricExtractorService
                 }
             }
 
-            // 2. Fallback: scan text lines on pages containing statement cues
-            $lower = mb_strtolower($text);
-            if (! str_contains($lower, 'financial position') && ! str_contains($lower, 'profit or loss') && ! str_contains($lower, 'total assets')) {
+            // 2. Fallback: scan text lines on pages containing statement cues (single-line & multi-line layouts)
+            if (! $isPrimaryStatement && ! str_contains($lower, 'total assets')) {
                 continue;
             }
 
-            foreach (preg_split('/\R+/', $text) ?: [] as $line) {
-                $trimmed = trim($line);
+            $lines = preg_split('/\R+/', $text) ?: [];
+            $lineCount = count($lines);
+
+            for ($idx = 0; $idx < $lineCount; $idx++) {
+                $trimmed = trim($lines[$idx]);
                 if ($trimmed === '') {
                     continue;
                 }
+
+                // 2a. Single-line layout: "Total Assets   59,200,783"
                 $code = $this->matchMetricCodeFromLine($trimmed);
-                if ($code === null || isset($found[$code])) {
-                    continue;
+                if ($code !== null && ! isset($found[$code])) {
+                    if (preg_match('/^([A-Za-z][A-Za-z\s,&\-\/()\']+?)\s+(?:\d{1,2}[a-z]?\s+)?(\(?-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\)?)/', $trimmed, $m)) {
+                        $parsed = $this->parseNumericString($m[2]);
+                        if ($parsed !== null) {
+                            $val = in_array($code, self::EXPENSE_CODES, true) ? abs($parsed) : $parsed;
+                            $found[$code] = [
+                                'value' => $val,
+                                'raw_text' => $m[2],
+                                'original_label' => mb_substr(trim($m[1]), 0, 250),
+                                'page_number' => $page->page_number,
+                                'table_name' => 'Statement Line Extraction',
+                                'extraction_method' => $page->extraction_method,
+                            ];
+                            continue;
+                        }
+                    }
                 }
-                if (preg_match('/^([A-Za-z][A-Za-z\s,&\-\/()\']+?)\s+(?:\d{1,2}[a-z]?\s+)?(\(?-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\)?)/', $trimmed, $m)) {
-                    $parsed = $this->parseNumericString($m[2]);
-                    if ($parsed !== null) {
-                        $found[$code] = [
-                            'value' => $parsed,
-                            'raw_text' => $m[2],
-                            'original_label' => mb_substr(trim($m[1]), 0, 250),
-                            'page_number' => $page->page_number,
-                            'table_name' => 'Statement Line Extraction',
-                            'extraction_method' => $page->extraction_method,
-                        ];
+
+                // 2b. Multi-line layout: exact label on line i, optional note index on i+1, numeric value on i+1 or i+2
+                $exactCode = $this->matchMetricCodeExact($trimmed);
+                if ($exactCode !== null && ! isset($found[$exactCode])) {
+                    for ($look = 1; $look <= 2 && ($idx + $look) < $lineCount; $look++) {
+                        $nextLine = trim($lines[$idx + $look]);
+                        if ($nextLine === '' || preg_match('/^\d{1,2}(?:\([a-z]\))?$/i', $nextLine)) {
+                            continue;
+                        }
+                        if (preg_match('/^(\(?-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\)?)$/', $nextLine, $nm)) {
+                            $parsed = $this->parseNumericString($nm[1]);
+                            if ($parsed !== null && abs($parsed) >= 100) {
+                                $val = in_array($exactCode, self::EXPENSE_CODES, true) ? abs($parsed) : $parsed;
+                                $found[$exactCode] = [
+                                    'value' => $val,
+                                    'raw_text' => $nm[1],
+                                    'original_label' => mb_substr($trimmed, 0, 250),
+                                    'page_number' => $page->page_number,
+                                    'table_name' => 'Primary Financial Statement',
+                                    'extraction_method' => $page->extraction_method,
+                                ];
+                            }
+                        }
+                        break;
                     }
                 }
             }
@@ -183,6 +231,22 @@ class CandidateMetricExtractorService
         foreach (self::LABEL_PATTERNS as $code => $patterns) {
             foreach ($patterns as $pattern) {
                 if ($norm === $pattern || str_starts_with($norm, $pattern . ' ')) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function matchMetricCodeExact(string $label): ?string
+    {
+        $norm = trim((string) preg_replace('/[^a-z0-9\s]/', ' ', mb_strtolower($label)));
+        $norm = trim((string) preg_replace('/\s+/', ' ', $norm));
+
+        foreach (self::LABEL_PATTERNS as $code => $patterns) {
+            foreach ($patterns as $pattern) {
+                if ($norm === $pattern) {
                     return $code;
                 }
             }

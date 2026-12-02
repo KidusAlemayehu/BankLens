@@ -43,4 +43,6 @@ ENV EXTRACTOR_PYTHON=/opt/extractor-venv/bin/python
 
 RUN groupmod -g 1000 www-data && usermod -u 1000 -g 1000 www-data
 
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/99-banklens.ini
+
 WORKDIR /var/www/backend
