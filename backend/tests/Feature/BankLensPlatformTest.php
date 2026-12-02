@@ -328,16 +328,7 @@ class BankLensPlatformTest extends TestCase
 
     public function test_rag_handles_insufficient_evidence_and_gemini_outage_honestly(): void
     {
-        // 1. Empty corpus -> honest insufficient evidence response
-        $emptyRes = $this->postJson('/api/v1/chat', [
-            'question' => 'What was the CEO bonus in 1995?',
-        ]);
-        $emptyRes->assertStatus(200);
-        $this->assertSame('insufficient_evidence', $emptyRes->json('message.metadata.mode'));
-
-        // 2. Populated corpus + failing Gemini API -> deterministic fallback without 500 error
-        $this->seedSampleCorpus();
-
+        // Register failing mocks before the first request so Laravel's route controller cache never captures real Gemini providers.
         $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider {
             public function embed(string $text, ?int $dimensions = null): array
             {
@@ -371,6 +362,16 @@ class BankLensPlatformTest extends TestCase
                 return 'mock-gemini';
             }
         });
+
+        // 1. Empty corpus -> honest insufficient evidence response
+        $emptyRes = $this->postJson('/api/v1/chat', [
+            'question' => 'What was the CEO bonus in 1995?',
+        ]);
+        $emptyRes->assertStatus(200);
+        $this->assertSame('insufficient_evidence', $emptyRes->json('message.metadata.mode'));
+
+        // 2. Populated corpus + failing Gemini API -> deterministic fallback without 500 error
+        $this->seedSampleCorpus();
 
         $fallbackRes = $this->postJson('/api/v1/chat', [
             'question' => 'What were Zemen Bank total assets in 2023/24?',
