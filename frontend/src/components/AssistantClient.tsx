@@ -14,6 +14,7 @@ import {
   ChatMessageItem,
 } from '@/lib/types';
 import { apiFetch } from '@/lib/api';
+import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Card, NoticeBanner, PageHeader } from '@/components/ui/Primitives';
 
@@ -283,12 +284,17 @@ export function AssistantClient({
 
                     {mode === 'insufficient_evidence' ? (
                       <NoticeBanner tone="warning" title="Insufficient Evidence:">
-                        {msg.content}
+                        <ChatMarkdown
+                          content={msg.content}
+                          citations={msg.citations}
+                          compact
+                        />
                       </NoticeBanner>
                     ) : (
-                      <div className="whitespace-pre-wrap text-sm leading-relaxed text-[#172B2A]">
-                        {msg.content}
-                      </div>
+                      <ChatMarkdown
+                        content={msg.content}
+                        citations={msg.citations}
+                      />
                     )}
 
                     {msg.citations && msg.citations.length > 0 && (

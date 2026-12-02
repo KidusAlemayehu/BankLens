@@ -398,6 +398,85 @@ describe('BankLens Frontend Components', () => {
     expect(citationLink).toHaveAttribute('href', '/reports/3?page=22');
   });
 
+  it('renders formatted markdown headings, lists, tables, and inline citation links without raw hashtags or asterisks', async () => {
+    const markdownReply = [
+      '### **1. Financial Highlights (2023/24)**',
+      '* **Total Assets:** **ETB 59,200,783 thousand** [SRC-1, SRC-2].',
+      '  * Cost-to-Income Ratio stood at *40.6%*.',
+      '---',
+      '| Metric | Value |',
+      '| :--- | ---: |',
+      '| Net Profit | ETB 2,392,430K |',
+    ].join('\n');
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          conversation_id: 44,
+          message: {
+            id: 90,
+            role: 'assistant',
+            content: markdownReply,
+            intent: 'mixed',
+            citations: [
+              {
+                source_id: 'SRC-1',
+                annual_report_id: 3,
+                report_title: 'Zemen Bank S.C. Annual Report 2023/24',
+                bank_name: 'Zemen Bank S.C.',
+                financial_year_label: '2023/24',
+                page_number: 22,
+                excerpt: 'Total assets: 59,200,783',
+              },
+              {
+                source_id: 'SRC-2',
+                annual_report_id: 3,
+                report_title: 'Zemen Bank S.C. Annual Report 2023/24',
+                bank_name: 'Zemen Bank S.C.',
+                financial_year_label: '2023/24',
+                page_number: 17,
+                excerpt: 'Board governance highlights',
+              },
+            ],
+            calculations: [],
+            metadata: { gemini_used: true },
+            created_at: '2026-11-29T12:00:00Z',
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [] }),
+      });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AssistantClient banks={SAMPLE_BANKS} initialConversations={[]} />);
+
+    const input = screen.getByPlaceholderText(/Ask a numerical, narrative, or mixed question/i);
+    fireEvent.change(input, { target: { value: 'Summarize Zemen Bank highlights' } });
+    fireEvent.click(screen.getByRole('button', { name: /Ask/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 3, name: '1. Financial Highlights (2023/24)' })
+      ).toBeInTheDocument();
+    });
+
+    // No raw markdown syntax hashes or bold asterisks rendered verbatim
+    expect(screen.queryByText(/###/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\*\*Total Assets:\*\*/)).not.toBeInTheDocument();
+
+    // Bold financial label & value, table cell, and inline clickable citation pills rendered
+    expect(screen.getByText('ETB 59,200,783 thousand')).toBeInTheDocument();
+    expect(screen.getByText('ETB 2,392,430K')).toBeInTheDocument();
+    const citLinks = screen.getAllByRole('link', { name: /SRC-1/i });
+    expect(citLinks.length).toBeGreaterThanOrEqual(2);
+    citLinks.forEach((lnk) => expect(lnk).toHaveAttribute('href', '/reports/3?page=22'));
+  });
+
   it('displays an error state if the chat API fails', async () => {
     vi.stubGlobal(
       'fetch',
