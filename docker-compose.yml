@@ -76,9 +76,10 @@ services:
       dockerfile: docker/php/Dockerfile
     container_name: banklens-worker
     restart: unless-stopped
+    user: "1000:1000"
     mem_limit: 512m
     working_dir: /var/www/backend
-    command: ["php", "artisan", "queue:work", "redis", "--sleep=3", "--tries=3", "--max-time=3600"]
+    command: ["sh", "-c", "php artisan banklens:bootstrap-seeded --no-interaction && exec php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600"]
     volumes:
       - ./backend:/var/www/backend
       - ./extractor:/var/www/extractor:ro

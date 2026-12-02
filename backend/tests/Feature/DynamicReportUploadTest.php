@@ -562,4 +562,64 @@ class DynamicReportUploadTest extends TestCase
             app(DocumentIndexer::class)
         );
     }
+
+    public function test_bootstrap_seeded_command_imports_missing_jsonl_and_is_idempotent(): void
+    {
+        $tmpRoot = sys_get_temp_dir() . '/banklens_boot_' . uniqid();
+        @mkdir($tmpRoot . '/reports', 0775, true);
+        @mkdir($tmpRoot . '/extracted', 0775, true);
+
+        file_put_contents($tmpRoot . '/reports/manifest.json', json_encode([
+            [
+                'report_id' => 'zemen-2023-24',
+                'bank_slug' => 'zemen-bank',
+                'bank_name' => 'Zemen Bank S.C.',
+                'country' => 'Ethiopia',
+                'currency_code' => 'ETB',
+                'title' => 'Zemen Bank S.C. Annual Report 2023/24',
+                'financial_year_label' => '2023/24',
+                'period_start' => '2023-07-01',
+                'period_end' => '2024-06-30',
+                'source_url' => 'https://zemenbank.com/test.pdf',
+                'local_path' => 'data/reports/zemen-bank/zemen_bank_2023_24.pdf',
+                'sha256' => str_repeat('e', 64),
+                'file_size_bytes' => 2048,
+                'downloaded_at_utc' => '2026-11-29T00:00:00Z',
+            ],
+        ]));
+
+        file_put_contents($tmpRoot . '/extracted/zemen-2023-24.jsonl', json_encode([
+            'page_number' => 1,
+            'text' => 'Independent Auditors Report on Zemen Bank S.C. financial statements for the period ended 30 June 2024. The financial statements present fairly the financial position, financial performance, and cash flows in accordance with International Financial Reporting Standards.',
+            'tables' => [],
+            'has_tables' => false,
+            'extraction_method' => 'pymupdf',
+            'char_count' => 260,
+            'warnings' => [],
+        ]) . "\n");
+
+        config(['banklens.data_root' => $tmpRoot]);
+
+        try {
+            $this->artisan('banklens:bootstrap-seeded')
+                ->assertExitCode(0);
+
+            $report = AnnualReport::where('report_key', 'zemen-2023-24')->firstOrFail();
+            $this->assertSame('indexed', $report->extraction_status);
+            $this->assertSame(1, $report->pages()->count());
+            $this->assertGreaterThan(0, $report->documentChunks()->count());
+            $this->assertGreaterThanOrEqual(1, \App\Models\User::count());
+
+            // Second run skips already-extracted reports cleanly
+            $this->artisan('banklens:bootstrap-seeded')
+                ->assertExitCode(0);
+            $this->assertSame(1, $report->pages()->count());
+        } finally {
+            @unlink($tmpRoot . '/extracted/zemen-2023-24.jsonl');
+            @unlink($tmpRoot . '/reports/manifest.json');
+            @rmdir($tmpRoot . '/extracted');
+            @rmdir($tmpRoot . '/reports');
+            @rmdir($tmpRoot);
+        }
+    }
 }

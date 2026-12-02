@@ -57,14 +57,13 @@
    docker compose up -d --build
    ```
 
-3. **Run migrations, seed definitions/users, import extracted reports, and seed verified metrics:**
+3. **Automatic Startup Seed & Extraction (`banklens:bootstrap-seeded`):**
+   When `banklens-worker` boots (`docker compose up -d --build`), it runs `php artisan banklens:bootstrap-seeded` automatically before starting `queue:work`. This applies pending migrations, ensures core `MetricDefinitionSeeder` / `UserSeeder` / `VerifiedFinancialDataSeeder` rows exist, and imports/extracts any missing `report_pages` & `document_chunks` for the 9 seeded reports cleanly and idempotently.
+
+   You can still run or re-seed manually anytime:
    ```bash
    docker compose exec --user 1000:1000 backend php artisan key:generate
-   docker compose exec --user 1000:1000 backend php artisan migrate --force
-   docker compose exec --user 1000:1000 backend php artisan db:seed --class=MetricDefinitionSeeder --force
-   docker compose exec --user 1000:1000 backend php artisan db:seed --class=UserSeeder --force
-   docker compose exec --user 1000:1000 backend php artisan banklens:import-reports
-   docker compose exec --user 1000:1000 backend php artisan db:seed --class=VerifiedFinancialDataSeeder --force
+   docker compose exec --user 1000:1000 backend php artisan banklens:bootstrap-seeded
    ```
 
    Seeded local accounts (`UserSeeder`) for testing upload & verification workflows:
@@ -86,11 +85,11 @@
 
 ## Database Dump & Restore
 
-A restorable PostgreSQL dump is saved at `data/dump/banklens_verified.sql`.
+A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens_verified.sql`. It includes all table schemas (`migrations`), `users`, `banks`, `metric_definitions`, `annual_reports` metadata, and verified `financial_metrics` / `metric_evidence`, while **excluding extracted `report_pages` and `document_chunks` rows** so fresh startups regenerate/import extracted text and chunks cleanly via `banklens:bootstrap-seeded` or `banklens:import-reports`.
 
-- **Create dump:**
+- **Create lightweight verified dump (without extracted `report_pages` / `document_chunks`):**
   ```bash
-  docker compose exec -T postgres pg_dump -U banklens -d banklens --clean --if-exists > data/dump/banklens_verified.sql
+  docker compose exec -T postgres pg_dump -U banklens -d banklens --clean --if-exists --exclude-table-data=public.report_pages --exclude-table-data=public.document_chunks > data/dump/banklens_verified.sql
   ```
 - **Restore dump into a clean database:**
   ```bash
@@ -105,7 +104,7 @@ A restorable PostgreSQL dump is saved at `data/dump/banklens_verified.sql`.
   ```bash
   docker compose exec -T -w /var/www/extractor --user 1000:1000 backend /opt/extractor-venv/bin/python -m pytest -o cache_dir=/tmp/.pytest_cache -v tests
   ```
-- **Laravel Backend (`phpunit`, 20 tests / 170 assertions, mocked external HTTP / interfaces):**
+- **Laravel Backend (`phpunit`, 21 tests / 178 assertions, mocked external HTTP / interfaces):**
   ```bash
   docker compose exec -T --user 1000:1000 backend php artisan test
   ```

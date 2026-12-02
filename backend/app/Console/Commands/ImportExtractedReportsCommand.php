@@ -106,7 +106,16 @@ class ImportExtractedReportsCommand extends Command
                 $chunkStats = $indexer->indexReport($report, $withEmbeddings);
                 $this->info("{$report->report_key}: imported {$pagesCount} pages, {$chunkStats['chunks_total']} chunks (embedded={$chunkStats['chunks_embedded']}).");
             } else {
-                $this->warn("{$report->report_key}: missing JSONL at {$jsonlPath}");
+                try {
+                    $ingestionService->resolveSafeReportPdfPath($report);
+                    $this->info("{$report->report_key}: JSONL missing; extracting from local PDF...");
+                    $pagesCount = $ingestionService->runPythonExtraction($report)['pages_imported'];
+                    $chunkStats = $indexer->indexReport($report, $withEmbeddings);
+                    $report->update(['extraction_status' => 'indexed', 'indexed_at' => now()]);
+                    $this->info("{$report->report_key}: extracted {$pagesCount} pages, {$chunkStats['chunks_total']} chunks (embedded={$chunkStats['chunks_embedded']}).");
+                } catch (\Throwable) {
+                    $this->warn("{$report->report_key}: missing JSONL at {$jsonlPath} and local PDF unavailable.");
+                }
             }
         }
 
