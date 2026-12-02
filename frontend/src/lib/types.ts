@@ -75,10 +75,24 @@ export interface MetricDefinitionItem {
   display_order: number;
 }
 
+export interface RegisteredBankOverviewItem {
+  id: number;
+  slug: string;
+  name: string;
+  short_name: string;
+  country: string;
+  currency_code: string;
+  annual_reports_count: number;
+  verified_reports_count: number;
+  pending_reports_count: number;
+  has_verified_metrics: boolean;
+}
+
 export interface DashboardOverviewPayload {
   banks_count: number;
   comparability: ComparabilityInfo;
   metric_definitions: MetricDefinitionItem[];
+  registered_banks?: RegisteredBankOverviewItem[];
   series_by_bank: BankSeries[];
 }
 

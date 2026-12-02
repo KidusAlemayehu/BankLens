@@ -17,7 +17,7 @@ export default async function BanksDirectoryPage() {
     <div className="space-y-8">
       <PageHeader
         title="Banks Directory"
-        description="Three institutions across three consecutive financial years with verified annual report provenance."
+        description={`${response.data.length} registered financial institutions with verified and uploaded annual report provenance.`}
       />
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -70,7 +70,7 @@ export default async function BanksDirectoryPage() {
               {bank.annual_reports && bank.annual_reports.length > 0 && (
                 <div className="mt-4 border-t border-[#DFE7E3] pt-3">
                   <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-[#64748B]">
-                    Verified Annual Reports
+                    Annual Reports
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {bank.annual_reports.map((rep) => (

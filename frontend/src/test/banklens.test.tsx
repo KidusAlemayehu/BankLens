@@ -208,6 +208,49 @@ describe('BankLens Frontend Components', () => {
     ).toBeInTheDocument();
   });
 
+  it('displays newly registered pending institutions on the overview dashboard alongside verified banks', () => {
+    const withPending: DashboardOverviewPayload = {
+      ...SAMPLE_OVERVIEW,
+      banks_count: 3,
+      registered_banks: [
+        {
+          id: 1,
+          slug: 'zemen-bank',
+          name: 'Zemen Bank S.C.',
+          short_name: 'Zemen Bank',
+          country: 'Ethiopia',
+          currency_code: 'ETB',
+          annual_reports_count: 1,
+          verified_reports_count: 1,
+          pending_reports_count: 0,
+          has_verified_metrics: true,
+        },
+        {
+          id: 9,
+          slug: 'dashen-bank-sc',
+          name: 'Dashen Bank S.C.',
+          short_name: 'Dashen Bank',
+          country: 'Ethiopia',
+          currency_code: 'ETB',
+          annual_reports_count: 1,
+          verified_reports_count: 0,
+          pending_reports_count: 1,
+          has_verified_metrics: false,
+        },
+      ],
+    };
+
+    render(<OverviewClient initialData={withPending} />);
+
+    expect(
+      screen.getByText(/Registered Institutions Awaiting Verified Metrics \(1\)/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Dashen Bank S.C.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Review Reports/i })
+    ).toHaveAttribute('href', '/reports?bank=dashen-bank-sc');
+  });
+
   it('shows comparability warning when incompatible currencies are compared', async () => {
     const initialComp: ComparisonPayload = {
       comparability: {

@@ -5,7 +5,7 @@ import { apiFetch, formatExactThousands } from '@/lib/api';
 import { BankPeriodData, BankSummary, ComparabilityInfo } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BankTrendCharts } from '@/components/BankTrendCharts';
-import { Card, PageHeader } from '@/components/ui/Primitives';
+import { Card, NoticeBanner, PageHeader } from '@/components/ui/Primitives';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,7 +88,17 @@ export default async function BankProfilePage({
         />
       </div>
 
-      <BankTrendCharts periods={periods} currencyCode={bank.currency_code} />
+      {periods.length === 0 ? (
+        <NoticeBanner tone="warning" title="No verified financial periods yet">
+          This institution has no verified statement metrics yet. Upload an annual report PDF or verify extracted candidate metrics in the{' '}
+          <Link href={`/reports?bank=${bank.slug}`} className="font-medium text-[#0F766E] underline">
+            Annual Report Library
+          </Link>
+          .
+        </NoticeBanner>
+      ) : (
+        <BankTrendCharts periods={periods} currencyCode={bank.currency_code} />
+      )}
 
       <Card className="overflow-hidden">
         <div className="border-b border-[#DFE7E3] px-5 py-4">

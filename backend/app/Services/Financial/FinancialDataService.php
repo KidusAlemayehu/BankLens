@@ -60,15 +60,21 @@ class FinancialDataService
             'years' => $yearLabel ? [$yearLabel] : [],
         ]);
 
-        $banks = Bank::withCount('annualReports')->orderBy('name')->get();
+        $banks = Bank::withCount([
+            'annualReports',
+            'annualReports as verified_reports_count' => fn ($q) => $q->where('verification_status', 'verified'),
+            'annualReports as pending_reports_count' => fn ($q) => $q->whereIn('verification_status', ['pending_review', 'needs_clarification']),
+        ])->orderBy('name')->get();
         $definitions = MetricDefinition::orderBy('display_order')->get();
 
         $seriesByBank = [];
+        $verifiedBankIds = [];
         foreach ($banks as $bank) {
             $bankMetrics = $metrics->where('bank_id', $bank->id);
             if ($bankMetrics->isEmpty()) {
                 continue;
             }
+            $verifiedBankIds[$bank->id] = true;
 
             $byYear = $bankMetrics->groupBy('financial_year_label')->sortBy(function (Collection $items) {
                 return $items->first()?->period_end?->format('Y-m-d') ?? '';
@@ -144,10 +150,24 @@ class FinancialDataService
             ];
         }
 
+        $registeredBanks = $banks->map(fn (Bank $bank): array => [
+            'id' => $bank->id,
+            'slug' => $bank->slug,
+            'name' => $bank->name,
+            'short_name' => $bank->short_name,
+            'country' => $bank->country,
+            'currency_code' => $bank->currency_code,
+            'annual_reports_count' => (int) ($bank->annual_reports_count ?? 0),
+            'verified_reports_count' => (int) ($bank->verified_reports_count ?? 0),
+            'pending_reports_count' => (int) ($bank->pending_reports_count ?? 0),
+            'has_verified_metrics' => isset($verifiedBankIds[$bank->id]),
+        ])->values()->all();
+
         return [
             'banks_count' => $banks->count(),
             'comparability' => $this->calculator->assessComparability($metrics),
             'metric_definitions' => $definitions,
+            'registered_banks' => $registeredBanks,
             'series_by_bank' => $seriesByBank,
         ];
     }
