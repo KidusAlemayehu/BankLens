@@ -89,3 +89,18 @@ sequenceDiagram
 | `PATCH /api/v1/reports/{report}/metadata` | `AnnualReportPolicy::confirmMetadata` | Confirm unknown/draft FY label, period dates, currency, unit scale, reporting basis |
 | `PATCH /api/v1/financial-metrics/{metric}/verify` | `FinancialMetricPolicy::verify` | Mark metric `verified`, `needs_clarification`, or `rejected` & recalculate report status |
 | `PATCH /api/v1/reports/{report}/verify` | `reviewer` / `admin` | Update overall report `verification_status` / `audit_status` |
+
+---
+
+## 5. Overview Dashboard Promotion & Dynamic Persistence Lifecycle
+
+Dynamically created banks and uploaded annual reports persist in PostgreSQL (`pgdata` volume) and private Laravel disk `reports_private` (`backend/storage/app/private/reports`), **completely independent of `data/dump/banklens_verified.sql`**:
+
+1. **Before Verification (`pending_review`):**
+   - `GET /api/v1/dashboard/overview` returns all institutions in `registered_banks` (with `annual_reports_count`, `pending_reports_count`, `verified_reports_count`, and `has_verified_metrics`).
+   - `OverviewClient` displays the newly registered bank immediately in the **Institution** dropdown and under **Registered Institutions Awaiting Verified Metrics**, linking directly to `/reports?bank={slug}` and `/banks/{slug}` while keeping `series_by_bank` free of unverified figures.
+2. **After Human Verification (`verified`):**
+   - Once at least one extracted metric for the uploaded report is verified via `PATCH /api/v1/financial-metrics/{metric}/verify`, `FinancialDataService::buildOverview()` includes the bank in `series_by_bank` and computes ratios (`roa_computed_pct`, `roe_computed_pct`, `loan_to_deposit_ratio_pct`, `cost_to_income_ratio_pct`).
+   - `OverviewClient` dynamically renders KPI cards, ratio comparisons, and currency-grouped trend charts for every verified bank in any reporting currency (`ETB`, `KES`, `USD`, etc.).
+3. **Persistence Across Restarts:**
+   - When `banklens-worker` restarts, `php artisan banklens:bootstrap-seeded` only ensures missing core migrations/seeders and missing extracted data for `source_type = 'seeded'` reports; dynamically registered banks, private uploaded PDFs, extracted pages/chunks, and verified user metrics remain intact across container restarts.
