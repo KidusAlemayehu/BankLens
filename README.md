@@ -127,5 +127,6 @@ A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens
 
 ## Documentation Index
 - [Architecture & Diagrams](docs/ARCHITECTURE.md)
+- [Dynamic Upload, Ingestion & Verification Workflow](docs/UPLOAD_INGESTION_WORKFLOW.md)
 - [Financial Metric Methodology](docs/METHODOLOGY.md)
 - [Data-Quality Report & Limitations](docs/DATA_QUALITY_REPORT.md)

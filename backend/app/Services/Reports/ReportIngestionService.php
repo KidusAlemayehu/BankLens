@@ -73,7 +73,9 @@ class ReportIngestionService
 
         if ($isPrivateUpload) {
             $disk = Storage::disk($report->storage_disk);
-            $disk->makeDirectory('extracted');
+            if (! $disk->directoryExists('extracted')) {
+                $disk->makeDirectory('extracted');
+            }
             $allowedRoot = realpath($disk->path(''));
             if ($allowedRoot === false) {
                 throw new RuntimeException('Private reports storage root does not exist.');
