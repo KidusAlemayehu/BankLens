@@ -2,8 +2,9 @@
 
 ## 1. Authoritative Storage & Precision
 - All monetary values are stored in PostgreSQL `NUMERIC(22,4)` (`value_numeric`)—never floating-point columns.
-- Every `financial_metrics` row retains `currency_code`, `unit_scale`, `reporting_basis` (`bank_only` or `consolidated`), `period_start`, `period_end`, `financial_year_label`, `value_type` (`reported` or `derived`), `figure_nature` (`current` or `restated_comparative`), and `verification_status` (`verified`).
+- Every `financial_metrics` row retains `currency_code`, `unit_scale` (`units`, `thousands`, `millions`, `billions`, `unknown`), `reporting_basis` (`bank_only`, `consolidated`, `unknown`), optional draft period dates (`period_start`, `period_end`, `financial_year_label`), `value_type` (`reported` or `derived`), `figure_nature` (`current` or `restated_comparative`), and `verification_status` (`pending_review`, `verified`, `needs_clarification`, or `rejected`).
 - Every metric links via `metric_evidence` to the exact `annual_report_id`, `page_number`, `table_name`, `original_label`, and `raw_value_text`.
+- **Verification Gate (`FinancialDataService`):** Candidate metrics extracted automatically from uploaded PDFs default to `pending_review`. Dashboard KPIs, bank financial series, peer comparisons, and numerical RAG facts strictly include `verification_status = 'verified'` metrics from non-rejected reports.
 
 ## 2. Deterministic Calculations (`FinancialCalculatorService`)
 All derived ratios and growth metrics are computed deterministically in PHP/SQL:

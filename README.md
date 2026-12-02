@@ -6,34 +6,36 @@
 
 ## Implemented Capabilities
 
-- **9 Authentic Audited Annual Reports (1,332 pages):**
+- **9 Authentic Audited Annual Reports (1,332 pages, 7,242 document chunks):**
   - **Zemen Bank S.C.** (`ETB`, `bank_only`, FY `2021/22`–`2023/24`)
   - **Cooperative Bank of Oromia S.C.** (`ETB`, `bank_only`, FY `2021/22`–`2023/24`)
   - **The Co-operative Bank of Kenya Limited** (`KES`, `consolidated`, FY `2022`–`2024`)
+- **Dynamic PDF Uploads & Institution Registration:**
+  - Role-based Bearer token authentication (`/api/v1/auth/login`, `/auth/me`, `/auth/logout`) backed by `api_tokens` (`viewer`, `uploader`, `reviewer`, `admin` roles in `UserSeeder`).
+  - Authenticated upload endpoint (`POST /api/v1/reports/upload`) with multi-file frontend drag-and-drop, XHR upload progress, PDF MIME + `%PDF-` magic-header validation, configurable `BANKLENS_MAX_UPLOAD_BYTES` limit (`50 MB` default), streaming SHA-256 deduplication (`409 Conflict` on duplicates), UUID private storage on disk `reports_private`, and optional/unknown metadata fields (`unit_scale = unknown`, `reporting_basis = unknown`) confirmable later via `PATCH /api/v1/reports/{report}/metadata`.
+  - Report provenance classification (`seeded`, `user_uploaded`, `admin_uploaded`, `external_import`), omitting internal storage paths from API responses.
+  - Authorized bank registration (`POST /api/v1/banks` for `reviewer`/`admin`) with normalized name/slug deduplication (`409 Conflict`).
 - **Python Extraction CLI (`extractor/`):** Streaming SHA-256 verification, page-by-page `PyMuPDF` text + `pdfplumber` table extraction, selective `Tesseract` OCR fallback, path-traversal guards, and resumable JSONL artifacts.
 - **Laravel 13 Backend (`backend/`):**
-  - Normalized PostgreSQL 16 + `pgvector` schema (`banks`, `annual_reports`, `report_pages`, `metric_definitions`, `financial_metrics` in `NUMERIC(22,4)`, `metric_evidence`, `document_chunks`, `chat_conversations`, `chat_messages`, `ingestion_jobs`).
+  - Normalized PostgreSQL 16 + `pgvector` schema (`banks`, `annual_reports`, `report_pages`, `metric_definitions`, `financial_metrics` in `NUMERIC(22,4)`, `metric_evidence`, `document_chunks`, `chat_conversations`, `chat_messages`, `ingestion_jobs`, `users`, `api_tokens`).
+  - Unified queue pipeline (`ProcessAnnualReport` via Redis with `[15, 60, 180]` retry backoff): runs Python extraction -> `CandidateMetricExtractorService` (persists `pending_review` candidate metrics with page provenance) -> `DocumentChunker` -> `DocumentIndexer` (sets `indexed_at`).
+  - Human review & verification APIs (`PATCH /api/v1/financial-metrics/{metric}/verify`, `PATCH /api/v1/reports/{report}/verify`); unverified/rejected metrics never enter authoritative analytics (`FinancialDataService`), and uploaded reports enter Hybrid RAG retrieval (`RetrievalService`) only once `indexed_at` is set and `verification_status !== 'rejected'`.
   - Deterministic `FinancialCalculatorService` (YoY growth, ROA, ROE, Loan-to-Deposit Ratio, Cost-to-Income Ratio, zero/negative guards, and currency/reporting-basis comparability guards).
-  - `/api/v1/*` REST endpoints with FormRequest validation, API Resources, pagination, rate limiting, and PDF streaming.
-  - Server-side Gemini provider contracts (`EmbeddingProvider`, `GenerationProvider`) with `429`/backoff retry handling, `DocumentChunker`, idempotent `DocumentIndexer`, `QuestionClassifier`, `RetrievalService` (pgvector cosine + lexical fallback), `PromptBuilder`, `CitationValidator`, and graceful fallback when Gemini is unavailable.
+  - Server-side Gemini provider contracts (`EmbeddingProvider`, `GenerationProvider`) with `429`/backoff retry handling, `QuestionClassifier`, `PromptBuilder`, `CitationValidator`, and graceful fallback when Gemini is unavailable or rate-limited.
 - **Next.js 16 App Router Frontend (`frontend/`):**
-  - Overview Dashboard (`/`) with bank & year filters, KPI cards, Recharts trends, and currency/basis guards
-  - Banks Directory (`/banks`) & 3-Year Bank Profiles (`/banks/[bankId]`)
-  - Multi-Bank Comparison (`/compare`)
-  - Annual Report Library (`/reports`) with multi-file PDF drag-and-drop upload, SHA-256 deduplication, provenance & verification filtering, and inline bank registration (`reviewer`/`admin`)
-  - Page-Level Source Viewer & Review Workbench (`/reports/[reportId]?page=N`) with side-by-side extracted text/tables, original PDF preview (including private authenticated PDF streaming), metadata confirmation, ingestion job tracking, and candidate financial metric verification
-  - Hybrid RAG Assistant (`/assistant`) with conversation history and clickable source citations
-  - Financial Methodology & Metric Catalog (`/methodology`)
-- **Authentication & Provenance:**
-  - Bearer token authentication (`/api/v1/auth/login`, `/me`, `/logout`) with `viewer`, `uploader`, `reviewer`, and `admin` roles (`UserSeeder`)
-  - Private storage disk (`reports_private`) with `%PDF-` magic-header validation, configurable upload limit (`BANKLENS_MAX_UPLOAD_BYTES`), and report provenance (`seeded`, `user_uploaded`, `admin_uploaded`, `external_import`)
-  - Unverified candidate metrics (`pending_review`) are never promoted into verified dashboard KPIs or peer comparisons until confirmed by an authorized reviewer
+  - Overview Dashboard (`/`) with bank & year filters, KPI cards, Recharts trends, and currency/basis guards.
+  - Banks Directory (`/banks`) & Bank Profiles (`/banks/[bankId]`).
+  - Multi-Bank Comparison (`/compare`).
+  - Annual Report Library (`/reports`) with multi-PDF upload dropzone, file queue removal, inline new-bank registration, live ingestion job polling, and source/processing/verification filters.
+  - Page-Level Source Viewer & Review Workbench (`/reports/[reportId]?page=N`) supporting authenticated private PDF preview/download via Blob URLs, metadata confirmation, pipeline job tracking, and candidate financial metric verification with one-click page jumps.
+  - Hybrid RAG Assistant (`/assistant`) with conversation history, rich formatted Markdown rendering (`ChatMarkdown`: headings, nested lists, tables, bold figures, horizontal rules), and inline + card `[SRC-N]` page citation links.
+  - Financial Methodology & Metric Catalog (`/methodology`).
 
 ---
 
 ## Technology Stack
 
-- **Frontend:** Next.js `16.4.6` (App Router, React 19, TypeScript, Tailwind CSS v4, Recharts)
+- **Frontend:** Next.js `16.4.6` (App Router, React 19, TypeScript, Tailwind CSS v4, Recharts, Lucide Icons)
 - **Backend:** PHP `8.4`, Laravel `13.44.1`, Nginx `1.27`
 - **Database & Queue:** PostgreSQL `16` + `pgvector`, Redis `7.2`
 - **Extractor:** Python `3.11`/`3.13`, `PyMuPDF`, `pdfplumber`, `pytesseract`, `Tesseract OCR`
@@ -43,31 +45,38 @@
 
 ## Quick Start (Docker Compose)
 
-1. **Configure environment files** (placeholders only in `.env.example`; never commit `.env`):
+1. **Configure environment files** (placeholders only in `.env.example`; never commit `.env` or `backend/.env`):
    ```bash
    cp .env.example .env
    cp backend/.env.example backend/.env
    ```
-   Set `GEMINI_API_KEY` in `backend/.env` when ready to run live Gemini embeddings/generation (leave empty to run with deterministic + lexical fallback).
+   Set `GEMINI_API_KEY` in `backend/.env` (and `.env` if matching compose env) when enabling live Gemini embeddings and chat generation. Adjust `BANKLENS_MAX_UPLOAD_BYTES` if needed (defaults to `52428800` / 50 MB).
 
-2. **Start services (uses ports `3000`, `8081`, `5434`, `6380`):**
+2. **Start services (ports `3000`, `8081`, `5434`, `6380`):**
    ```bash
    docker compose up -d --build
    ```
 
-3. **Run migrations, seed metric definitions, import extracted reports, and seed verified metrics:**
+3. **Run migrations, seed definitions/users, import extracted reports, and seed verified metrics:**
    ```bash
    docker compose exec --user 1000:1000 backend php artisan key:generate
    docker compose exec --user 1000:1000 backend php artisan migrate --force
    docker compose exec --user 1000:1000 backend php artisan db:seed --class=MetricDefinitionSeeder --force
+   docker compose exec --user 1000:1000 backend php artisan db:seed --class=UserSeeder --force
    docker compose exec --user 1000:1000 backend php artisan banklens:import-reports
    docker compose exec --user 1000:1000 backend php artisan db:seed --class=VerifiedFinancialDataSeeder --force
    ```
+
+   Seeded local accounts (`UserSeeder`) for testing upload & verification workflows:
+   - `reviewer@banklens.local` / `BankLensReview!2026` (`admin` — upload, register banks, confirm metadata, verify metrics/reports)
+   - `analyst@banklens.local` / `BankLensUpload!2026` (`uploader` — upload reports and confirm metadata)
+   - `viewer@banklens.local` / `BankLensView!2026` (`viewer` — read-only verified corpus)
 
 4. **Generate Gemini Vector Embeddings (once `GEMINI_API_KEY` is configured in `backend/.env`):**
    ```bash
    docker compose exec --user 1000:1000 backend php artisan banklens:import-reports --with-embeddings
    ```
+   > Note: `DocumentIndexer` skips already-embedded chunks idempotently. On Gemini Free Tier (`100` embed requests/minute limit), repeated incremental runs resume safely without duplicating vectors.
 
 5. **Open the application:**
    - Frontend Dashboard: `http://localhost:3000`
@@ -92,29 +101,30 @@ A restorable PostgreSQL dump is saved at `data/dump/banklens_verified.sql`.
 
 ## Automated & Manual Tests
 
-- **Python Extractor (`pytest`):**
+- **Python Extractor (`pytest`, 4 tests):**
   ```bash
-  docker compose exec -T --user 1000:1000 -e PYTHONPATH=/var/www/extractor backend /opt/extractor-venv/bin/pytest -v /var/www/extractor/tests
+  docker compose exec -T -w /var/www/extractor --user 1000:1000 backend /opt/extractor-venv/bin/python -m pytest -o cache_dir=/tmp/.pytest_cache -v tests
   ```
-- **Laravel Backend (`phpunit`, mocked Gemini HTTP / interfaces):**
+- **Laravel Backend (`phpunit`, 20 tests / 170 assertions, mocked external HTTP / interfaces):**
   ```bash
   docker compose exec -T --user 1000:1000 backend php artisan test
   ```
-- **Next.js Frontend (`vitest` + `eslint` + `next build`):**
+- **Next.js Frontend (`eslint` + `vitest` 8 tests + `next build`):**
   ```bash
-  cd frontend && npm test && npm run lint && npm run build
+  cd frontend && npm run lint && npm test && npm run build
   ```
-- **Manual Live Gemini Integration Procedure (requires real `GEMINI_API_KEY` in `backend/.env`):**
-  1. Set `GEMINI_API_KEY` in `backend/.env` and verify `checks.gemini_configured: true` at `GET /api/v1/health`.
-  2. Run `docker compose exec backend php artisan banklens:import-reports --with-embeddings`.
-  3. Ask a narrative question at `POST /api/v1/chat` or `/assistant` (e.g., *"What did Zemen Bank and Co-op Bank Kenya report on credit risk?"*) and verify `metadata.gemini_used: true` and clickable `[SRC-N]` page citations.
+- **Live Gemini Verification:**
+  1. Confirm `checks.gemini_configured: true` at `GET http://localhost:8081/api/v1/health`.
+  2. Query `POST http://localhost:8081/api/v1/chat` or `/assistant` (e.g., *"What were Zemen Bank total assets and net profit in 2023/24?"*) and verify `metadata.gemini_used: true`, formatted Markdown output, and clickable `[SRC-N]` citations.
 
 ---
 
 ## Security & External AI Data Handling
-- `GEMINI_API_KEY` is stored solely in server-side Laravel configuration (`backend/.env`) and is never exposed to Next.js, logs, or API responses.
+
+- `GEMINI_API_KEY` lives exclusively in server-side configuration (`backend/.env`) and is never exposed to Next.js, client bundles, logs, or API payloads.
+- Uploaded PDFs are checked for `%PDF-` magic headers + valid PDF MIME types, hashed with streaming SHA-256 for duplicate detection (`409`), stored on private Laravel disk `reports_private` using UUID filenames (never exposed via `public/storage` and never returned in API resources), and served only to authorized uploaders/reviewers until verified and indexed.
 - Extracted report text is treated strictly as untrusted evidence inside `PromptBuilder`, and all `[SRC-N]` citations are validated against retrieved evidence IDs in `CitationValidator`.
-- Rate limiting is enforced on `/api/v1/chat` (`20 req/min`) and `/api/v1/ingestion/reports` (`10 req/min`), and all file access is restricted inside `BANKLENS_DATA_ROOT`.
+- Rate limiting is enforced on `/api/v1/reports/upload` (`15 req/min`), `/api/v1/chat` (`20 req/min`), and `/api/v1/ingestion/reports` (`10 req/min`).
 
 ## Documentation Index
 - [Architecture & Diagrams](docs/ARCHITECTURE.md)
