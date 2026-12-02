@@ -29,9 +29,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#F7FAF9] text-[#172B2A]">
+      <body
+        suppressHydrationWarning
+        className="min-h-full bg-[#F7FAF9] text-[#172B2A]"
+      >
         <AppShell>{children}</AppShell>
       </body>
     </html>
