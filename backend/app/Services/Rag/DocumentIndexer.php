@@ -108,20 +108,10 @@ class DocumentIndexer
      */
     private function persistVector(DocumentChunk $chunk, array $vector, string $model, int $dimensions): void
     {
-        if (DB::getDriverName() === 'pgsql') {
-            $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $vector)).']';
-            DB::update(
-                'UPDATE document_chunks SET embedding = ?::vector, embedding_model = ?, embedding_dimension = ?, updated_at = NOW() WHERE id = ?',
-                [$literal, $model, $dimensions, $chunk->id]
-            );
-
-            return;
-        }
-
-        $chunk->update([
-            'embedding' => json_encode($vector),
-            'embedding_model' => $model,
-            'embedding_dimension' => $dimensions,
-        ]);
+        $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $vector)).']';
+        DB::update(
+            'UPDATE document_chunks SET embedding = ?::vector, embedding_model = ?, embedding_dimension = ?, updated_at = NOW() WHERE id = ?',
+            [$literal, $model, $dimensions, $chunk->id]
+        );
     }
 }

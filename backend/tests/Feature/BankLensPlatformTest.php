@@ -194,14 +194,14 @@ class BankLensPlatformTest extends TestCase
 
             public function embed(string $text, ?int $dimensions = null): array
             {
-                return [0.25, 0.5, 0.5, 0.25];
+                return array_pad([0.25, 0.5, 0.5, 0.25], 768, 0.0);
             }
 
             public function embedBatch(array $texts, ?int $dimensions = null): array
             {
                 $this->calls++;
 
-                return array_map(fn () => [0.25, 0.5, 0.5, 0.25], $texts);
+                return array_map(fn () => array_pad([0.25, 0.5, 0.5, 0.25], 768, 0.0), $texts);
             }
 
             public function modelName(): string
@@ -211,7 +211,7 @@ class BankLensPlatformTest extends TestCase
 
             public function dimensions(): int
             {
-                return 4;
+                return 768;
             }
         };
 
@@ -269,20 +269,20 @@ class BankLensPlatformTest extends TestCase
             'content' => 'Zemen Bank credit risk management framework enforces IFRS 9 expected credit loss staging.',
             'content_hash' => hash('sha256', 'risk-chunk'),
             'embedding_model' => 'mock-embed',
-            'embedding_dimension' => 4,
-            'embedding' => json_encode([1.0, 0.0, 0.0, 0.0]),
+            'embedding_dimension' => 768,
+            'embedding' => json_encode(self::vector([1.0, 0.0, 0.0, 0.0])),
         ]);
 
         $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider
         {
             public function embed(string $text, ?int $dimensions = null): array
             {
-                return [1.0, 0.0, 0.0, 0.0];
+                return array_pad([1.0, 0.0, 0.0, 0.0], 768, 0.0);
             }
 
             public function embedBatch(array $texts, ?int $dimensions = null): array
             {
-                return [[1.0, 0.0, 0.0, 0.0]];
+                return [array_pad([1.0, 0.0, 0.0, 0.0], 768, 0.0)];
             }
 
             public function modelName(): string
@@ -292,7 +292,7 @@ class BankLensPlatformTest extends TestCase
 
             public function dimensions(): int
             {
-                return 4;
+                return 768;
             }
         });
 
@@ -352,7 +352,7 @@ class BankLensPlatformTest extends TestCase
 
             public function dimensions(): int
             {
-                return 4;
+                return 768;
             }
         });
 

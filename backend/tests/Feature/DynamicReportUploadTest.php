@@ -362,12 +362,12 @@ class DynamicReportUploadTest extends TestCase
         {
             public function embed(string $text, ?int $dimensions = null): array
             {
-                return [0.1, 0.2, 0.3, 0.4];
+                return array_pad([0.1, 0.2, 0.3, 0.4], 768, 0.0);
             }
 
             public function embedBatch(array $texts, ?int $dimensions = null): array
             {
-                return array_map(fn () => [0.1, 0.2, 0.3, 0.4], $texts);
+                return array_map(fn () => array_pad([0.1, 0.2, 0.3, 0.4], 768, 0.0), $texts);
             }
 
             public function modelName(): string
@@ -377,7 +377,7 @@ class DynamicReportUploadTest extends TestCase
 
             public function dimensions(): int
             {
-                return 4;
+                return 768;
             }
         });
 
