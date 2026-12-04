@@ -17,16 +17,18 @@ class ImportExtractedReportsCommand extends Command
     public function handle(ReportIngestionService $ingestionService, DocumentIndexer $indexer): int
     {
         $dataRoot = rtrim((string) config('banklens.data_root'), '/');
-        $manifestPath = $dataRoot . '/reports/manifest.json';
+        $manifestPath = $dataRoot.'/reports/manifest.json';
 
         if (! is_file($manifestPath)) {
             $this->error("Manifest not found at {$manifestPath}");
+
             return self::FAILURE;
         }
 
         $manifest = json_decode((string) file_get_contents($manifestPath), true);
         if (! is_array($manifest)) {
             $this->error('Invalid manifest.json structure.');
+
             return self::FAILURE;
         }
 
@@ -100,7 +102,7 @@ class ImportExtractedReportsCommand extends Command
                 ]
             );
 
-            $jsonlPath = $dataRoot . '/extracted/' . $report->report_key . '.jsonl';
+            $jsonlPath = $dataRoot.'/extracted/'.$report->report_key.'.jsonl';
             if (is_file($jsonlPath)) {
                 $pagesCount = $ingestionService->importFromJsonl($report, $jsonlPath);
                 $chunkStats = $indexer->indexReport($report, $withEmbeddings);

@@ -8,7 +8,6 @@ use App\Models\FinancialMetric;
 use App\Services\Financial\FinancialDataService;
 use App\Services\Rag\Contracts\GenerationProvider;
 use App\Services\Rag\Exceptions\RagProviderException;
-use Illuminate\Support\Collection;
 
 class RagService
 {
@@ -63,7 +62,7 @@ class RagService
             $topK = (int) config('banklens.rag.top_k', 6);
             $chunks = $this->retrievalService->retrieve($question, $filters, $topK);
             foreach ($chunks as $chunk) {
-                $sourceId = 'SRC-' . $srcCounter++;
+                $sourceId = 'SRC-'.$srcCounter++;
                 $evidenceMap[$sourceId] = [
                     'source_id' => $sourceId,
                     'kind' => 'report_chunk',
@@ -197,7 +196,7 @@ class RagService
             $sourceId = null;
 
             if ($firstEvidence !== null) {
-                $sourceId = 'SRC-' . $srcCounter++;
+                $sourceId = 'SRC-'.$srcCounter++;
                 $evidenceMap[$sourceId] = [
                     'source_id' => $sourceId,
                     'kind' => 'metric_evidence',
@@ -304,7 +303,7 @@ class RagService
                     $src['report_title'],
                     $src['financial_year_label'],
                     $src['page_number'],
-                    mb_substr($src['excerpt'], 0, 260) . '...'
+                    mb_substr($src['excerpt'], 0, 260).'...'
                 );
             }
         }

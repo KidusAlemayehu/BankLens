@@ -67,7 +67,7 @@ class DocumentChunker
                     $page->page_number,
                     $chunkIndex++,
                     'table',
-                    'Extracted Table ' . (($table['table_index'] ?? 0) + 1),
+                    'Extracted Table '.(($table['table_index'] ?? 0) + 1),
                     $tableText
                 );
             }
@@ -129,16 +129,17 @@ class DocumentChunker
                 foreach ($this->sliceByLength($para, $targetChars, $overlapChars) as $slice) {
                     $segments[] = $slice;
                 }
+
                 continue;
             }
 
-            $candidate = $current === '' ? $para : $current . "\n\n" . $para;
+            $candidate = $current === '' ? $para : $current."\n\n".$para;
             if (mb_strlen($candidate) <= $targetChars) {
                 $current = $candidate;
             } else {
                 $segments[] = trim($current);
                 $tail = $overlapChars > 0 ? mb_substr($current, -$overlapChars) : '';
-                $current = trim($tail . "\n\n" . $para);
+                $current = trim($tail."\n\n".$para);
             }
         }
 
@@ -184,7 +185,7 @@ class DocumentChunker
             return [];
         }
 
-        $headerLine = $headers !== [] ? 'Headers: ' . implode(' | ', $headers) : '';
+        $headerLine = $headers !== [] ? 'Headers: '.implode(' | ', $headers) : '';
         $chunks = [];
         $buffer = $headerLine;
 
@@ -196,10 +197,10 @@ class DocumentChunker
             if (trim($rowLine) === '') {
                 continue;
             }
-            $candidate = $buffer === '' ? $rowLine : $buffer . "\n" . $rowLine;
+            $candidate = $buffer === '' ? $rowLine : $buffer."\n".$rowLine;
             if (mb_strlen($candidate) > $targetChars && $buffer !== $headerLine) {
                 $chunks[] = $buffer;
-                $buffer = $headerLine === '' ? $rowLine : $headerLine . "\n" . $rowLine;
+                $buffer = $headerLine === '' ? $rowLine : $headerLine."\n".$rowLine;
             } else {
                 $buffer = $candidate;
             }

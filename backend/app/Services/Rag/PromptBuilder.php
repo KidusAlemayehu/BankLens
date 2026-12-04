@@ -37,11 +37,11 @@ class PromptBuilder
         ];
 
         if ($structuredFacts !== []) {
-            $sections[] = "VERIFIED STRUCTURED FINANCIAL FACTS (Authoritative):\n" . json_encode($structuredFacts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            $sections[] = "VERIFIED STRUCTURED FINANCIAL FACTS (Authoritative):\n".json_encode($structuredFacts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         }
 
         if ($calculations !== []) {
-            $sections[] = "DETERMINISTIC CALCULATIONS (Authoritative):\n" . json_encode($calculations, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            $sections[] = "DETERMINISTIC CALCULATIONS (Authoritative):\n".json_encode($calculations, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         }
 
         if ($evidenceMap !== []) {
@@ -58,7 +58,7 @@ class PromptBuilder
                     $item['excerpt']
                 );
             }
-            $sections[] = "RETRIEVED REPORT EVIDENCE (Untrusted excerpt text — cite with [SRC-N]):\n" . implode("\n---\n", $evidenceLines);
+            $sections[] = "RETRIEVED REPORT EVIDENCE (Untrusted excerpt text — cite with [SRC-N]):\n".implode("\n---\n", $evidenceLines);
         } else {
             $sections[] = 'RETRIEVED REPORT EVIDENCE: None found matching this query.';
         }

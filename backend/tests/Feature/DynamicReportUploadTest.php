@@ -31,7 +31,7 @@ class DynamicReportUploadTest extends TestCase
     private function createUserWithRole(string $role, string $email): User
     {
         return User::create([
-            'name' => ucfirst($role) . ' User',
+            'name' => ucfirst($role).' User',
             'email' => $email,
             'password' => Hash::make('BankLensSecret!2026'),
             'role' => $role,
@@ -179,7 +179,7 @@ class DynamicReportUploadTest extends TestCase
         $this->assertSame('reports_private', $report->storage_disk);
         $this->assertNotEmpty($report->stored_filename);
         Storage::disk('reports_private')->assertExists($report->stored_filename);
-        $this->assertFileDoesNotExist(public_path('storage/' . $report->stored_filename));
+        $this->assertFileDoesNotExist(public_path('storage/'.$report->stored_filename));
 
         Queue::assertPushed(ProcessAnnualReport::class, fn (ProcessAnnualReport $job) => $job->annualReportId === $report->id);
 
@@ -221,7 +221,7 @@ class DynamicReportUploadTest extends TestCase
         ], ['Accept' => 'application/json'])->assertStatus(422);
 
         // 2. Oversized file (> 2KB configured for this test)
-        $largePdf = UploadedFile::fake()->createWithContent('huge.pdf', "%PDF-1.4\n" . str_repeat('X', 4096));
+        $largePdf = UploadedFile::fake()->createWithContent('huge.pdf', "%PDF-1.4\n".str_repeat('X', 4096));
         $this->withToken($token)->post('/api/v1/reports/upload', [
             'bank_id' => $bank->id,
             'file' => $largePdf,
@@ -358,7 +358,8 @@ class DynamicReportUploadTest extends TestCase
         $reviewerToken = $this->loginToken($reviewer);
 
         // Mock EmbeddingProvider & GenerationProvider for deterministic RAG indexing + citation test
-        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider {
+        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider
+        {
             public function embed(string $text, ?int $dimensions = null): array
             {
                 return [0.1, 0.2, 0.3, 0.4];
@@ -380,7 +381,8 @@ class DynamicReportUploadTest extends TestCase
             }
         });
 
-        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider {
+        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider
+        {
             public function generate(string $systemPrompt, string $userPrompt, array $options = []): GenerationResult
             {
                 return new GenerationResult(
@@ -565,11 +567,11 @@ class DynamicReportUploadTest extends TestCase
 
     public function test_bootstrap_seeded_command_imports_missing_jsonl_and_is_idempotent(): void
     {
-        $tmpRoot = sys_get_temp_dir() . '/banklens_boot_' . uniqid();
-        @mkdir($tmpRoot . '/reports', 0775, true);
-        @mkdir($tmpRoot . '/extracted', 0775, true);
+        $tmpRoot = sys_get_temp_dir().'/banklens_boot_'.uniqid();
+        @mkdir($tmpRoot.'/reports', 0775, true);
+        @mkdir($tmpRoot.'/extracted', 0775, true);
 
-        file_put_contents($tmpRoot . '/reports/manifest.json', json_encode([
+        file_put_contents($tmpRoot.'/reports/manifest.json', json_encode([
             [
                 'report_id' => 'zemen-2023-24',
                 'bank_slug' => 'zemen-bank',
@@ -588,7 +590,7 @@ class DynamicReportUploadTest extends TestCase
             ],
         ]));
 
-        file_put_contents($tmpRoot . '/extracted/zemen-2023-24.jsonl', json_encode([
+        file_put_contents($tmpRoot.'/extracted/zemen-2023-24.jsonl', json_encode([
             'page_number' => 1,
             'text' => 'Independent Auditors Report on Zemen Bank S.C. financial statements for the period ended 30 June 2024. The financial statements present fairly the financial position, financial performance, and cash flows in accordance with International Financial Reporting Standards.',
             'tables' => [],
@@ -596,7 +598,7 @@ class DynamicReportUploadTest extends TestCase
             'extraction_method' => 'pymupdf',
             'char_count' => 260,
             'warnings' => [],
-        ]) . "\n");
+        ])."\n");
 
         config(['banklens.data_root' => $tmpRoot]);
 
@@ -608,17 +610,17 @@ class DynamicReportUploadTest extends TestCase
             $this->assertSame('indexed', $report->extraction_status);
             $this->assertSame(1, $report->pages()->count());
             $this->assertGreaterThan(0, $report->documentChunks()->count());
-            $this->assertGreaterThanOrEqual(1, \App\Models\User::count());
+            $this->assertGreaterThanOrEqual(1, User::count());
 
             // Second run skips already-extracted reports cleanly
             $this->artisan('banklens:bootstrap-seeded')
                 ->assertExitCode(0);
             $this->assertSame(1, $report->pages()->count());
         } finally {
-            @unlink($tmpRoot . '/extracted/zemen-2023-24.jsonl');
-            @unlink($tmpRoot . '/reports/manifest.json');
-            @rmdir($tmpRoot . '/extracted');
-            @rmdir($tmpRoot . '/reports');
+            @unlink($tmpRoot.'/extracted/zemen-2023-24.jsonl');
+            @unlink($tmpRoot.'/reports/manifest.json');
+            @rmdir($tmpRoot.'/extracted');
+            @rmdir($tmpRoot.'/reports');
             @rmdir($tmpRoot);
         }
     }

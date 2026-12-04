@@ -171,7 +171,7 @@ class BankLensPlatformTest extends TestCase
     {
         [, , $report1] = $this->seedSampleCorpus();
 
-        $tmpJsonl = sys_get_temp_dir() . '/banklens_test_import.jsonl';
+        $tmpJsonl = sys_get_temp_dir().'/banklens_test_import.jsonl';
         file_put_contents($tmpJsonl, json_encode([
             'report_id' => $report1->report_key,
             'page_number' => 22,
@@ -180,7 +180,7 @@ class BankLensPlatformTest extends TestCase
             'extraction_method' => 'pymupdf',
             'char_count' => 115,
             'warnings' => [],
-        ]) . "\n");
+        ])."\n");
 
         /** @var ReportIngestionService $ingestion */
         $ingestion = app(ReportIngestionService::class);
@@ -188,7 +188,8 @@ class BankLensPlatformTest extends TestCase
         $this->assertSame(1, $ingestion->importFromJsonl($report1, $tmpJsonl));
         $this->assertSame(1, ReportPage::where('annual_report_id', $report1->id)->count());
 
-        $fakeEmbedding = new class implements EmbeddingProvider {
+        $fakeEmbedding = new class implements EmbeddingProvider
+        {
             public int $calls = 0;
 
             public function embed(string $text, ?int $dimensions = null): array
@@ -199,6 +200,7 @@ class BankLensPlatformTest extends TestCase
             public function embedBatch(array $texts, ?int $dimensions = null): array
             {
                 $this->calls++;
+
                 return array_map(fn () => [0.25, 0.5, 0.5, 0.25], $texts);
             }
 
@@ -246,7 +248,7 @@ class BankLensPlatformTest extends TestCase
         ])->assertStatus(202)
             ->assertJsonPath('job.status', 'queued');
 
-        $this->getJson('/api/v1/reports/' . $report->id . '/search?q=IFRS')
+        $this->getJson('/api/v1/reports/'.$report->id.'/search?q=IFRS')
             ->assertStatus(200)
             ->assertJsonPath('total_matches', 1)
             ->assertJsonPath('matches.0.page_number', 22);
@@ -271,7 +273,8 @@ class BankLensPlatformTest extends TestCase
             'embedding' => json_encode([1.0, 0.0, 0.0, 0.0]),
         ]);
 
-        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider {
+        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider
+        {
             public function embed(string $text, ?int $dimensions = null): array
             {
                 return [1.0, 0.0, 0.0, 0.0];
@@ -293,7 +296,8 @@ class BankLensPlatformTest extends TestCase
             }
         });
 
-        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider {
+        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider
+        {
             public function generate(string $systemPrompt, string $userPrompt, array $options = []): GenerationResult
             {
                 return new GenerationResult(
@@ -329,7 +333,8 @@ class BankLensPlatformTest extends TestCase
     public function test_rag_handles_insufficient_evidence_and_gemini_outage_honestly(): void
     {
         // Register failing mocks before the first request so Laravel's route controller cache never captures real Gemini providers.
-        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider {
+        $this->app->instance(EmbeddingProvider::class, new class implements EmbeddingProvider
+        {
             public function embed(string $text, ?int $dimensions = null): array
             {
                 throw new RagProviderException('Quota exhausted', 429, transient: true, quotaExceeded: true);
@@ -351,7 +356,8 @@ class BankLensPlatformTest extends TestCase
             }
         });
 
-        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider {
+        $this->app->instance(GenerationProvider::class, new class implements GenerationProvider
+        {
             public function generate(string $systemPrompt, string $userPrompt, array $options = []): GenerationResult
             {
                 throw new RagProviderException('Gemini API key is not configured.', 401, authError: true);

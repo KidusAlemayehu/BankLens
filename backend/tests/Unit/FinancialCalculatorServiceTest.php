@@ -2,7 +2,6 @@
 
 namespace Tests\Unit;
 
-use App\Models\Bank;
 use App\Models\FinancialMetric;
 use App\Models\MetricDefinition;
 use App\Services\Financial\FinancialCalculatorService;

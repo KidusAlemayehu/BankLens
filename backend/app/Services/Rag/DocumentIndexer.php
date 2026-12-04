@@ -35,6 +35,7 @@ class DocumentIndexer
 
                 if ($existing !== null && $existing->content_hash === $chunkData['content_hash']) {
                     $persistedChunks[] = $existing;
+
                     continue;
                 }
 
@@ -74,6 +75,7 @@ class DocumentIndexer
 
             if ($alreadyEmbedded) {
                 $skipped++;
+
                 continue;
             }
             $pending[] = $chunk;
@@ -107,11 +109,12 @@ class DocumentIndexer
     private function persistVector(DocumentChunk $chunk, array $vector, string $model, int $dimensions): void
     {
         if (DB::getDriverName() === 'pgsql') {
-            $literal = '[' . implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $vector)) . ']';
+            $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $vector)).']';
             DB::update(
                 'UPDATE document_chunks SET embedding = ?::vector, embedding_model = ?, embedding_dimension = ?, updated_at = NOW() WHERE id = ?',
                 [$literal, $model, $dimensions, $chunk->id]
             );
+
             return;
         }
 

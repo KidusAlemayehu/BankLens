@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Models\Bank;
 use App\Models\User;
 
 class BankPolicy

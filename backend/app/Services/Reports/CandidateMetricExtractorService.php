@@ -90,7 +90,7 @@ class CandidateMetricExtractorService
                             'raw_text' => $parsed['raw'],
                             'original_label' => mb_substr($label, 0, 250),
                             'page_number' => $page->page_number,
-                            'table_name' => 'Extracted Table ' . (($tbl['table_index'] ?? 0) + 1),
+                            'table_name' => 'Extracted Table '.(($tbl['table_index'] ?? 0) + 1),
                             'extraction_method' => $page->extraction_method,
                         ];
                     }
@@ -126,6 +126,7 @@ class CandidateMetricExtractorService
                                 'table_name' => 'Statement Line Extraction',
                                 'extraction_method' => $page->extraction_method,
                             ];
+
                             continue;
                         }
                     }
@@ -230,7 +231,7 @@ class CandidateMetricExtractorService
 
         foreach (self::LABEL_PATTERNS as $code => $patterns) {
             foreach ($patterns as $pattern) {
-                if ($norm === $pattern || str_starts_with($norm, $pattern . ' ')) {
+                if ($norm === $pattern || str_starts_with($norm, $pattern.' ')) {
                     return $code;
                 }
             }
@@ -262,7 +263,7 @@ class CandidateMetricExtractorService
 
         foreach (self::LABEL_PATTERNS as $code => $patterns) {
             foreach ($patterns as $pattern) {
-                if (str_starts_with($norm, $pattern . ' ')) {
+                if (str_starts_with($norm, $pattern.' ')) {
                     return $code;
                 }
             }

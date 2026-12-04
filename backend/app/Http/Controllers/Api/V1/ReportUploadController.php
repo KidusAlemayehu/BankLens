@@ -64,7 +64,7 @@ class ReportUploadController extends Controller
 
         $bank = Bank::findOrFail((int) $validated['bank_id']);
         $disk = (string) config('banklens.uploads.disk', 'reports_private');
-        $storedFilename = Str::uuid()->toString() . '.pdf';
+        $storedFilename = Str::uuid()->toString().'.pdf';
         $originalFilename = basename((string) $file->getClientOriginalName());
         $fileSize = (int) $file->getSize();
         $mimeType = (string) ($file->getMimeType() ?: 'application/pdf');
@@ -98,7 +98,7 @@ class ReportUploadController extends Controller
         ): array {
             $report = AnnualReport::create([
                 'bank_id' => $bank->id,
-                'report_key' => 'upload-' . Str::lower(Str::random(10)),
+                'report_key' => 'upload-'.Str::lower(Str::random(10)),
                 'source_type' => $user->isAdmin()
                     ? AnnualReport::SOURCE_ADMIN_UPLOADED
                     : AnnualReport::SOURCE_USER_UPLOADED,

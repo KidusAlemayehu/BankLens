@@ -284,7 +284,7 @@ class VerifiedFinancialDataSeeder extends Seeder
                             'value_type' => 'derived',
                             'verification_status' => 'verified',
                             'verified_at' => $now,
-                            'notes' => 'Computed deterministically from verified reported figures (' . $calcResult['formula'] . ').',
+                            'notes' => 'Computed deterministically from verified reported figures ('.$calcResult['formula'].').',
                         ]
                     );
 
@@ -297,7 +297,7 @@ class VerifiedFinancialDataSeeder extends Seeder
                             'annual_report_id' => $report->id,
                             'table_name' => 'Deterministic Derived Ratio',
                             'original_label' => $label,
-                            'raw_value_text' => $rawFormulaText . ' = ' . $calcResult['value'] . '%',
+                            'raw_value_text' => $rawFormulaText.' = '.$calcResult['value'].'%',
                             'extraction_method' => 'deterministic_formula',
                             'notes' => 'Derived in FinancialCalculatorService from verified statement figures.',
                         ]

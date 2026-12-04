@@ -50,7 +50,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('upload', function (Request $request) {
-            $key = $request->user()?->id ? 'user:' . $request->user()->id : $request->ip();
+            $key = $request->user()?->id ? 'user:'.$request->user()->id : $request->ip();
 
             return Limit::perMinute(15)->by((string) $key);
         });

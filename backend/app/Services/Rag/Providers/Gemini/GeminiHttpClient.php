@@ -30,7 +30,7 @@ class GeminiHttpClient
         $baseUrl = (string) config('gemini.base_url');
         $timeout = (int) config('gemini.timeout_seconds', 30);
         $maxRetries = max(0, (int) config('gemini.max_retries', 3));
-        $url = $baseUrl . '/' . ltrim($path, '/');
+        $url = $baseUrl.'/'.ltrim($path, '/');
 
         $attempt = 0;
         while (true) {
@@ -147,6 +147,7 @@ class GeminiHttpClient
 
         if ($retryAfterSeconds !== null) {
             sleep(min($retryAfterSeconds, 30));
+
             return;
         }
 

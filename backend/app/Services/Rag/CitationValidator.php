@@ -21,6 +21,7 @@ class CitationValidator
         foreach ($mentionedIds as $sourceId) {
             if (! isset($evidenceMap[$sourceId])) {
                 $rejected[] = $sourceId;
+
                 continue;
             }
             $validated[] = $evidenceMap[$sourceId];

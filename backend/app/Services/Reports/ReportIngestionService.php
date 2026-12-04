@@ -23,14 +23,14 @@ class ReportIngestionService
 
         $candidate = str_starts_with($relativeOrAbsolutePath, '/')
             ? $relativeOrAbsolutePath
-            : $root . DIRECTORY_SEPARATOR . ltrim($relativeOrAbsolutePath, '/');
+            : $root.DIRECTORY_SEPARATOR.ltrim($relativeOrAbsolutePath, '/');
 
         $real = realpath($candidate);
         if ($real === false) {
             throw new InvalidArgumentException("Target path does not exist: {$relativeOrAbsolutePath}");
         }
 
-        if (! str_starts_with($real, $root . DIRECTORY_SEPARATOR) && $real !== $root) {
+        if (! str_starts_with($real, $root.DIRECTORY_SEPARATOR) && $real !== $root) {
             throw new InvalidArgumentException('Path traversal outside data_root is forbidden.');
         }
 
@@ -48,7 +48,7 @@ class ReportIngestionService
 
             $root = realpath($disk->path(''));
             $full = realpath($disk->path($filename));
-            if ($root === false || $full === false || ! str_starts_with($full, $root . DIRECTORY_SEPARATOR)) {
+            if ($root === false || $full === false || ! str_starts_with($full, $root.DIRECTORY_SEPARATOR)) {
                 throw new InvalidArgumentException('Path traversal outside private storage disk is forbidden.');
             }
 
@@ -61,7 +61,7 @@ class ReportIngestionService
             $localPath = substr($localPath, 5);
         }
 
-        return $this->resolveSafeDataPath($dataRoot . '/' . ltrim($localPath, '/'));
+        return $this->resolveSafeDataPath($dataRoot.'/'.ltrim($localPath, '/'));
     }
 
     public function runPythonExtraction(AnnualReport $report, ?IngestionJob $job = null): array
@@ -81,14 +81,14 @@ class ReportIngestionService
                 throw new RuntimeException('Private reports storage root does not exist.');
             }
             $pdfPath = $this->resolveSafeReportPdfPath($report);
-            $outJsonl = $allowedRoot . '/extracted/' . basename($report->report_key) . '.jsonl';
+            $outJsonl = $allowedRoot.'/extracted/'.basename($report->report_key).'.jsonl';
         } else {
             $allowedRoot = realpath((string) config('banklens.data_root'));
             if ($allowedRoot === false) {
                 throw new RuntimeException('Configured data_root does not exist.');
             }
             $pdfPath = $this->resolveSafeReportPdfPath($report);
-            $outJsonl = $allowedRoot . '/extracted/' . basename($report->report_key) . '.jsonl';
+            $outJsonl = $allowedRoot.'/extracted/'.basename($report->report_key).'.jsonl';
         }
 
         $python = (string) config('banklens.extractor_python');
@@ -114,7 +114,7 @@ class ReportIngestionService
         $process->run();
 
         if (! $process->isSuccessful()) {
-            throw new RuntimeException('Python extraction failed: ' . trim($process->getErrorOutput() ?: $process->getOutput()));
+            throw new RuntimeException('Python extraction failed: '.trim($process->getErrorOutput() ?: $process->getOutput()));
         }
 
         $summary = json_decode(trim($process->getOutput()), true);

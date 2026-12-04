@@ -74,16 +74,19 @@ class MetricVerificationController extends Controller
 
         if ($statuses->every(fn (string $s) => $s === 'rejected')) {
             $report->update(['verification_status' => 'rejected']);
+
             return;
         }
 
         if ($statuses->contains('needs_clarification')) {
             $report->update(['verification_status' => 'needs_clarification']);
+
             return;
         }
 
         if ($statuses->contains('pending_review')) {
             $report->update(['verification_status' => 'pending_review']);
+
             return;
         }
 

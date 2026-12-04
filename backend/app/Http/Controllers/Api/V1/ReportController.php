@@ -112,7 +112,7 @@ class ReportController extends Controller
 
         return response()->file($safePath, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => $disposition . '; filename="' . addslashes($downloadName) . '"',
+            'Content-Disposition' => $disposition.'; filename="'.addslashes($downloadName).'"',
         ]);
     }
 
@@ -128,7 +128,7 @@ class ReportController extends Controller
         $term = mb_strtolower(trim($validated['q']));
 
         $pages = ReportPage::where('annual_report_id', $model->id)
-            ->whereRaw('LOWER(text_content) LIKE ?', ['%' . $term . '%'])
+            ->whereRaw('LOWER(text_content) LIKE ?', ['%'.$term.'%'])
             ->orderBy('page_number')
             ->limit(25)
             ->get(['page_number', 'text_content']);

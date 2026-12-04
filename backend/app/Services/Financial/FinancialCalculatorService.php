@@ -203,10 +203,10 @@ class FinancialCalculatorService
 
         $reasons = [];
         if (count($nonRatioCurrencies) > 1) {
-            $reasons[] = 'Different reporting currencies (' . implode(', ', $nonRatioCurrencies) . ') cannot be summed or ranked directly without a verified exchange-rate basis.';
+            $reasons[] = 'Different reporting currencies ('.implode(', ', $nonRatioCurrencies).') cannot be summed or ranked directly without a verified exchange-rate basis.';
         }
         if (count($bases) > 1) {
-            $reasons[] = 'Mixed reporting bases (' . implode(', ', $bases) . '); consolidated group figures and bank-only figures are not strictly equivalent.';
+            $reasons[] = 'Mixed reporting bases ('.implode(', ', $bases).'); consolidated group figures and bank-only figures are not strictly equivalent.';
         }
 
         return [

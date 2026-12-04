@@ -36,16 +36,18 @@ class BootstrapSeededReportsCommand extends Command
         }
 
         $dataRoot = rtrim((string) config('banklens.data_root'), '/');
-        $manifestPath = $dataRoot . '/reports/manifest.json';
+        $manifestPath = $dataRoot.'/reports/manifest.json';
 
         if (! is_file($manifestPath)) {
             $this->warn("Seed manifest not found at {$manifestPath}; skipping seeded report bootstrap.");
+
             return self::SUCCESS;
         }
 
         $manifest = json_decode((string) file_get_contents($manifestPath), true);
         if (! is_array($manifest)) {
             $this->warn('Invalid manifest.json structure; skipping seeded report bootstrap.');
+
             return self::SUCCESS;
         }
 
@@ -100,7 +102,7 @@ class BootstrapSeededReportsCommand extends Command
                 continue;
             }
 
-            $jsonlPath = $dataRoot . '/extracted/' . $report->report_key . '.jsonl';
+            $jsonlPath = $dataRoot.'/extracted/'.$report->report_key.'.jsonl';
             if (is_file($jsonlPath)) {
                 if (! $hasPages) {
                     $ingestionService->importFromJsonl($report, $jsonlPath);
@@ -111,6 +113,7 @@ class BootstrapSeededReportsCommand extends Command
                     'indexed_at' => $report->indexed_at ?? now(),
                 ]);
                 $this->info("{$report->report_key}: bootstrapped pages & chunks from JSONL.");
+
                 continue;
             }
 
@@ -125,10 +128,12 @@ class BootstrapSeededReportsCommand extends Command
                         'indexed_at' => $report->indexed_at ?? now(),
                     ]);
                     $this->info("{$report->report_key}: extracted and indexed cleanly.");
+
                     continue;
                 }
             } catch (Throwable $e) {
                 $this->warn("{$report->report_key}: skipped PDF extraction ({$e->getMessage()}).");
+
                 continue;
             }
 

@@ -5,6 +5,7 @@ namespace App\Services\Rag;
 use App\Models\DocumentChunk;
 use App\Services\Rag\Contracts\EmbeddingProvider;
 use App\Services\Rag\Exceptions\RagProviderException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +52,7 @@ class RetrievalService
         int $limit
     ): Collection {
         if (DB::getDriverName() === 'pgsql') {
-            $vectorLiteral = '[' . implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $queryVector)) . ']';
+            $vectorLiteral = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $queryVector)).']';
 
             $query = DB::table('document_chunks as dc')
                 ->join('annual_reports as ar', 'ar.id', '=', 'dc.annual_report_id')
@@ -173,7 +174,7 @@ class RetrievalService
         if ($terms->isNotEmpty()) {
             $query->where(function ($q) use ($terms): void {
                 foreach ($terms->take(8) as $term) {
-                    $q->orWhereRaw('LOWER(dc.content) LIKE ?', ['%' . $term . '%']);
+                    $q->orWhereRaw('LOWER(dc.content) LIKE ?', ['%'.$term.'%']);
                 }
             });
         }
@@ -199,7 +200,7 @@ class RetrievalService
     }
 
     /**
-     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  Builder  $query
      * @param  array<string, mixed>  $filters
      */
     private function applyMetadataFilters($query, array $filters): void
