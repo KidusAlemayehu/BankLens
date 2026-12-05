@@ -177,7 +177,8 @@ class CandidateMetricExtractorService
                     ->where('figure_nature', 'current')
                     ->first();
 
-                if ($existing !== null && $existing->verification_status === 'verified') {
+                if ($existing !== null && $existing->verification_status !== 'pending_review') {
+                    // A reviewer has already decided on this figure; re-running extraction must not undo that.
                     continue;
                 }
 
