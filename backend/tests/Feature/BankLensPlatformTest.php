@@ -9,6 +9,7 @@ use App\Models\FinancialMetric;
 use App\Models\MetricDefinition;
 use App\Models\MetricEvidence;
 use App\Models\ReportPage;
+use App\Models\User;
 use App\Services\Rag\Contracts\EmbeddingProvider;
 use App\Services\Rag\Contracts\GenerationProvider;
 use App\Services\Rag\Data\GenerationResult;
@@ -242,7 +243,9 @@ class BankLensPlatformTest extends TestCase
 
         Queue::fake();
         $report = AnnualReport::first();
-        $this->postJson('/api/v1/ingestion/reports', [
+        $reviewer = User::create(['name' => 'R', 'email' => 'r@example.test', 'password' => 'secret-pass', 'role' => 'reviewer']);
+        $token = $this->postJson('/api/v1/auth/login', ['email' => $reviewer->email, 'password' => 'secret-pass'])->json('token');
+        $this->withToken($token)->postJson('/api/v1/ingestion/reports', [
             'annual_report_id' => $report->id,
             'generate_embeddings' => false,
         ])->assertStatus(202)

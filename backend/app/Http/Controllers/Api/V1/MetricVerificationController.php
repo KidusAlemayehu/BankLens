@@ -60,7 +60,7 @@ class MetricVerificationController extends Controller
             'audit_status' => ['sometimes', Rule::in(['audited', 'unaudited', 'pending_review'])],
         ]);
 
-        $model->update($validated);
+        $this->applyReportStatus($model, $validated);
 
         return new AnnualReportResource($model->fresh(['bank', 'uploader']));
     }
@@ -72,26 +72,27 @@ class MetricVerificationController extends Controller
             return;
         }
 
-        if ($statuses->every(fn (string $s) => $s === 'rejected')) {
-            $report->update(['verification_status' => 'rejected']);
+        $status = match (true) {
+            $statuses->every(fn (string $s) => $s === 'rejected') => 'rejected',
+            $statuses->contains('needs_clarification') => 'needs_clarification',
+            $statuses->contains('pending_review') => 'pending_review',
+            default => 'verified',
+        };
 
-            return;
+        $this->applyReportStatus($report, ['verification_status' => $status]);
+    }
+
+    /**
+     * Leaving "verified" also withdraws publication, so verifying again later cannot silently republish.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function applyReportStatus(AnnualReport $report, array $attributes): void
+    {
+        if ($attributes['verification_status'] !== 'verified') {
+            $attributes += ['published_at' => null, 'published_by' => null];
         }
 
-        if ($statuses->contains('needs_clarification')) {
-            $report->update(['verification_status' => 'needs_clarification']);
-
-            return;
-        }
-
-        if ($statuses->contains('pending_review')) {
-            $report->update(['verification_status' => 'pending_review']);
-
-            return;
-        }
-
-        if ($statuses->contains('verified')) {
-            $report->update(['verification_status' => 'verified']);
-        }
+        $report->update($attributes);
     }
 }

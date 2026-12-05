@@ -10,7 +10,10 @@ class ChatConversation extends Model
 {
     use HasFactory;
 
+    protected $hidden = ['token_hash'];
+
     protected $fillable = [
+        'token_hash',
         'title',
         'bank_filter',
         'year_filter',

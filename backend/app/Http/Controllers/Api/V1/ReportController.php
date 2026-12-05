@@ -30,22 +30,7 @@ class ReportController extends Controller
             ->orderByDesc('created_at')
             ->orderBy('bank_id');
 
-        // Guests see seeded reports plus verified+indexed uploads; authenticated users also see their own uploads (or all for reviewers/admins).
-        $query->where(function ($q) use ($user): void {
-            $q->where('source_type', AnnualReport::SOURCE_SEEDED)
-                ->orWhere(function ($sub): void {
-                    $sub->where('verification_status', 'verified')
-                        ->whereNotNull('indexed_at');
-                });
-
-            if ($user !== null) {
-                if ($user->canVerifyMetrics()) {
-                    $q->orWhereNotNull('id');
-                } else {
-                    $q->orWhere('uploaded_by', $user->id);
-                }
-            }
-        });
+        $query->visibleTo($user);
 
         if ($request->filled('bank')) {
             $slug = (string) $request->query('bank');
@@ -157,7 +142,11 @@ class ReportController extends Controller
         $model = $this->findReport($report);
         Gate::forUser($request->user('api'))->authorize('view', $model);
 
+        // A published report may still hold candidates that a reviewer has not accepted.
+        $seesInternals = Gate::forUser($request->user('api'))->allows('viewInternals', $model);
+
         $metrics = $model->financialMetrics()
+            ->when(! $seesInternals, fn ($q) => $q->where('verification_status', 'verified'))
             ->with(['metricDefinition', 'evidence'])
             ->orderBy('metric_definition_id')
             ->get()
@@ -199,9 +188,12 @@ class ReportController extends Controller
         $model = $this->findReport($report);
         Gate::forUser($request->user('api'))->authorize('view', $model);
 
+        // Job rows hold file paths and raw error output, so public readers get an empty list.
+        $seesInternals = Gate::forUser($request->user('api'))->allows('viewInternals', $model);
+
         return response()->json([
             'report_id' => $model->id,
-            'jobs' => $model->ingestionJobs()->get(),
+            'jobs' => $seesInternals ? $model->ingestionJobs()->get() : [],
         ]);
     }
 
@@ -217,19 +209,48 @@ class ReportController extends Controller
 
         $model->update($validated);
 
-        // Keep unverified candidate metrics aligned with confirmed report metadata.
-        $model->financialMetrics()
-            ->where('verification_status', '!=', 'verified')
-            ->update([
-                'financial_year_label' => $model->financial_year_label ?? 'Unknown',
-                'period_start' => $model->period_start,
-                'period_end' => $model->period_end,
-                'currency_code' => $model->currency_code,
-                'unit_scale' => $model->unit_scale,
-                'reporting_basis' => $model->reporting_basis,
-            ]);
+        // Pass confirmed changes on to figures nobody has reviewed. Fields that did not change are left alone,
+        // because a figure can carry its own unit scale read from its source page.
+        $changed = array_intersect_key($model->getChanges(), array_flip([
+            'financial_year_label', 'period_start', 'period_end', 'currency_code', 'unit_scale', 'reporting_basis',
+        ]));
+        if (($changed['unit_scale'] ?? null) === 'unknown') {
+            unset($changed['unit_scale']);
+        }
+        if (array_key_exists('financial_year_label', $changed)) {
+            $changed['financial_year_label'] ??= 'Unknown';
+        }
+        if ($changed !== []) {
+            $model->financialMetrics()->where('verification_status', 'pending_review')->update($changed);
+        }
 
         return new AnnualReportResource($model->fresh(['bank', 'uploader']));
+    }
+
+    public function publish(Request $request, string $report): AnnualReportResource
+    {
+        $model = $this->findReport($report);
+        Gate::authorize('publish', $model);
+
+        abort_if($model->verification_status !== 'verified', 422, 'Only a verified report can be published.');
+        abort_if($model->indexed_at === null, 422, 'The report must finish processing before it can be published.');
+
+        // Publishing twice keeps the original date and reviewer.
+        if ($model->published_at === null) {
+            $model->update(['published_at' => now(), 'published_by' => $request->user()->id]);
+        }
+
+        return new AnnualReportResource($model->load(['bank', 'uploader']));
+    }
+
+    public function unpublish(string $report): AnnualReportResource
+    {
+        $model = $this->findReport($report);
+        Gate::authorize('publish', $model);
+
+        $model->update(['published_at' => null, 'published_by' => null]);
+
+        return new AnnualReportResource($model->load(['bank', 'uploader']));
     }
 
     private function findReport(string $identifier): AnnualReport

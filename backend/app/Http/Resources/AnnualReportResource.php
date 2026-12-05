@@ -50,6 +50,8 @@ class AnnualReportResource extends JsonResource
             'downloaded_at' => $this->downloaded_at?->toIso8601String(),
             'uploaded_at' => $this->uploaded_at?->toIso8601String(),
             'indexed_at' => $this->indexed_at?->toIso8601String(),
+            'published_at' => $this->published_at?->toIso8601String(),
+            'is_public' => $this->isPublic(),
             'page_count' => $this->page_count,
             'extraction_status' => $this->extraction_status,
             'verification_status' => $this->verification_status,

@@ -20,10 +20,11 @@ class BankController extends Controller
         private readonly FinancialDataService $financialDataService,
     ) {}
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        $banks = Bank::withCount('annualReports')
-            ->with(['annualReports' => fn ($q) => $q->orderBy('period_end')])
+        $user = $request->user('api');
+        $banks = Bank::withCount(['annualReports' => fn ($q) => $q->visibleTo($user)])
+            ->with(['annualReports' => fn ($q) => $q->visibleTo($user)->orderBy('period_end')])
             ->orderBy('name')
             ->get();
 
@@ -72,10 +73,11 @@ class BankController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(string $bank): BankResource
+    public function show(Request $request, string $bank): BankResource
     {
         $model = $this->findBank($bank);
-        $model->load(['annualReports' => fn ($q) => $q->orderBy('period_end')]);
+        $user = $request->user('api');
+        $model->load(['annualReports' => fn ($q) => $q->visibleTo($user)->orderBy('period_end')]);
 
         return new BankResource($model);
     }
@@ -97,10 +99,11 @@ class BankController extends Controller
         ]);
     }
 
-    public function reports(string $bank): AnonymousResourceCollection
+    public function reports(Request $request, string $bank): AnonymousResourceCollection
     {
         $model = $this->findBank($bank);
         $reports = $model->annualReports()
+            ->visibleTo($request->user('api'))
             ->withCount(['pages', 'documentChunks', 'financialMetrics'])
             ->orderBy('period_end')
             ->paginate(20);

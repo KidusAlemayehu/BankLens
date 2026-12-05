@@ -2,6 +2,8 @@
 
 namespace App\Services\Rag;
 
+use App\Models\AnnualReport;
+use App\Models\User;
 use App\Services\Rag\Contracts\EmbeddingProvider;
 use App\Services\Rag\Exceptions\RagProviderException;
 use Illuminate\Database\Query\Builder;
@@ -17,7 +19,7 @@ class RetrievalService
     /**
      * Retrieve top-k relevant document chunks using pgvector cosine distance (with lexical fallback if embeddings unavailable).
      *
-     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null}  $filters
+     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null, viewer?: User|null}  $filters
      * @return Collection<int, array<string, mixed>>
      */
     public function retrieve(string $question, array $filters = [], int $limit = 6): Collection
@@ -40,7 +42,7 @@ class RetrievalService
 
     /**
      * @param  array<int, float>  $queryVector
-     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null}  $filters
+     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null, viewer?: User|null}  $filters
      * @return Collection<int, array<string, mixed>>
      */
     public function searchByVector(
@@ -85,7 +87,7 @@ class RetrievalService
     /**
      * Lexical retrieval over indexed document_chunks (or report_pages if chunks are not yet created).
      *
-     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null}  $filters
+     * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null, viewer?: User|null}  $filters
      * @return Collection<int, array<string, mixed>>
      */
     public function searchLexical(string $question, array $filters = [], int $limit = 6): Collection
@@ -151,11 +153,10 @@ class RetrievalService
      */
     private function applyMetadataFilters($query, array $filters): void
     {
-        $query->where('ar.verification_status', '!=', 'rejected')
-            ->where(function ($q): void {
-                $q->where('ar.source_type', 'seeded')
-                    ->orWhereNotNull('ar.indexed_at');
-            });
+        $query->whereIn('ar.id', AnnualReport::query()->visibleTo($filters['viewer'] ?? null)
+            ->where('annual_reports.verification_status', '!=', 'rejected')
+            ->where(fn ($q) => $q->where('annual_reports.source_type', AnnualReport::SOURCE_SEEDED)->orWhereNotNull('annual_reports.indexed_at'))
+            ->select('annual_reports.id'));
 
         if (! empty($filters['annual_report_id'])) {
             $query->where('dc.annual_report_id', (int) $filters['annual_report_id']);

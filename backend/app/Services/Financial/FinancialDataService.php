@@ -14,7 +14,7 @@ class FinancialDataService
     ) {}
 
     /**
-     * Fetch verified financial metrics with evidence and filters.
+     * Fetch verified financial metrics of public reports, with evidence and filters.
      *
      * @param  array{bank_slugs?: array<int, string>, years?: array<int, string>, metric_codes?: array<int, string>, include_unverified?: bool}  $filters
      * @return Collection<int, FinancialMetric>
@@ -28,7 +28,7 @@ class FinancialDataService
 
         if (empty($filters['include_unverified'])) {
             $query->where('verification_status', 'verified')
-                ->whereHas('annualReport', fn ($r) => $r->where('verification_status', '!=', 'rejected'));
+                ->whereHas('annualReport', fn ($r) => $r->public());
         }
 
         if (! empty($filters['bank_slugs'])) {
@@ -62,7 +62,7 @@ class FinancialDataService
 
         $banks = Bank::withCount([
             'annualReports',
-            'annualReports as verified_reports_count' => fn ($q) => $q->where('verification_status', 'verified'),
+            'annualReports as verified_reports_count' => fn ($q) => $q->public(),
             'annualReports as pending_reports_count' => fn ($q) => $q->whereIn('verification_status', ['pending_review', 'needs_clarification']),
         ])->orderBy('name')->get();
         $definitions = MetricDefinition::orderBy('display_order')->get();

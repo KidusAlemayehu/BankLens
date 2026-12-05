@@ -9,13 +9,7 @@ class AnnualReportPolicy
 {
     public function view(?User $user, AnnualReport $report): bool
     {
-        if ($report->source_type === AnnualReport::SOURCE_SEEDED) {
-            return true;
-        }
-
-        // Uploaded reports are accessible to their uploader, reviewers/admins,
-        // or publicly once verified/indexed for corpus exploration.
-        if ($report->verification_status === 'verified' && $report->indexed_at !== null) {
+        if ($report->isPublic()) {
             return true;
         }
 
@@ -31,8 +25,35 @@ class AnnualReportPolicy
         return $user->canUploadReports();
     }
 
+    /**
+     * Uploaders may correct or re-run their own report until it is verified; after that only reviewers may.
+     */
     public function confirmMetadata(User $user, AnnualReport $report): bool
     {
+        if ($user->canVerifyMetrics()) {
+            return true;
+        }
+
+        return (int) $report->uploaded_by === (int) $user->id
+            && $report->verification_status !== 'verified'
+            && $report->published_at === null;
+    }
+
+    public function ingest(User $user, AnnualReport $report): bool
+    {
+        return $user->canUploadReports() && $this->confirmMetadata($user, $report);
+    }
+
+    /**
+     * Unreviewed candidate figures and pipeline details.
+     */
+    public function viewInternals(User $user, AnnualReport $report): bool
+    {
         return $user->canVerifyMetrics() || (int) $report->uploaded_by === (int) $user->id;
+    }
+
+    public function publish(User $user, AnnualReport $report): bool
+    {
+        return $user->canVerifyMetrics();
     }
 }

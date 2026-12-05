@@ -45,6 +45,16 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(20)->by($request->ip());
         });
 
+        RateLimiter::for('login', function (Request $request) {
+            // Per account and address stops guessing one password; per address stops trying many accounts.
+            $email = mb_strtolower(trim((string) $request->string('email')));
+
+            return [
+                Limit::perMinute(5)->by('login:'.$email.'|'.$request->ip()),
+                Limit::perMinute(20)->by('login:'.$request->ip()),
+            ];
+        });
+
         RateLimiter::for('ingestion', function (Request $request) {
             return Limit::perMinute(10)->by($request->ip());
         });

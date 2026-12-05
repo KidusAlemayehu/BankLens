@@ -58,7 +58,10 @@ class ReportUploadController extends Controller
             return response()->json([
                 'message' => 'Duplicate document detected: an annual report with this SHA-256 checksum already exists.',
                 'status' => 'duplicate',
-                'existing_report' => new AnnualReportResource($duplicate->load('bank')),
+                // The uploader may not be allowed to see the report that already holds this file.
+                'existing_report' => Gate::allows('view', $duplicate)
+                    ? new AnnualReportResource($duplicate->load('bank'))
+                    : null,
             ], 409);
         }
 

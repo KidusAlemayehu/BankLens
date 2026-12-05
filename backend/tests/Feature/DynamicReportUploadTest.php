@@ -467,16 +467,13 @@ class DynamicReportUploadTest extends TestCase
         ])->assertOk();
         $this->assertEmpty($chatUnindexed->json('message.citations'));
 
-        // Mark indexed_at -> RAG now includes uploaded report & preserves citation traceability
+        // Indexing alone must not expose an unreviewed upload to guests.
         $uploadedReport->update(['extraction_status' => 'indexed', 'indexed_at' => now()]);
-
-        $chatIndexed = $this->postJson('/api/v1/chat', [
+        $askAboutCapital = fn () => $this->flushHeaders()->postJson('/api/v1/chat', [
             'question' => 'What happened to capital adequacy ratio in 2025/26?',
             'bank_slug' => 'zemen-bank',
         ])->assertOk();
-        $chatIndexed->assertJsonPath('message.citations.0.annual_report_id', $uploadedReport->id)
-            ->assertJsonPath('message.citations.0.report_key', 'upload-cand-test')
-            ->assertJsonPath('message.citations.0.page_number', 14);
+        $this->assertEmpty($askAboutCapital()->json('message.citations'));
 
         // 4. Uploader CANNOT verify metrics; Reviewer CAN verify or reject
         $this->withToken($uploaderToken)->patchJson("/api/v1/financial-metrics/{$assetsMetric->id}/verify", [
@@ -495,6 +492,15 @@ class DynamicReportUploadTest extends TestCase
             'verification_status' => 'verified',
         ])->assertOk()
             ->assertJsonPath('report_verification_status', 'verified');
+
+        // Verified is still private; the reviewer publishes it as a separate step.
+        $this->assertSame([], $this->getJson('/api/v1/dashboard/overview?bank=zemen-bank')->json('series_by_bank'));
+        $this->withToken($reviewerToken)->postJson("/api/v1/reports/{$uploadedReport->report_key}/publish")->assertOk();
+
+        // Published -> the assistant cites the report and page
+        $askAboutCapital()->assertJsonPath('message.citations.0.annual_report_id', $uploadedReport->id)
+            ->assertJsonPath('message.citations.0.report_key', 'upload-cand-test')
+            ->assertJsonPath('message.citations.0.page_number', 14);
 
         $dashAfter = $this->getJson('/api/v1/dashboard/overview?bank=zemen-bank')->assertOk();
         $this->assertEquals(

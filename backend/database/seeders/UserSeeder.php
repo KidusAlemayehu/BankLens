@@ -10,6 +10,13 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // These passwords are printed in the README, so they must never exist outside a local setup.
+        if (app()->isProduction()) {
+            $this->command?->warn('Skipping demo accounts in production; create users manually.');
+
+            return;
+        }
+
         $users = [
             [
                 'name' => 'BankLens Reviewer',

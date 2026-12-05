@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,6 +50,8 @@ class AnnualReport extends Model
         'extraction_status',
         'verification_status',
         'indexed_at',
+        'published_at',
+        'published_by',
     ];
 
     protected $casts = [
@@ -58,9 +61,50 @@ class AnnualReport extends Model
         'downloaded_at' => 'datetime',
         'uploaded_at' => 'datetime',
         'indexed_at' => 'datetime',
+        'published_at' => 'datetime',
         'file_size_bytes' => 'integer',
         'page_count' => 'integer',
     ];
+
+    /**
+     * The single definition of what a guest may see. Every query that can reach a guest must use this
+     * scope or scopeVisibleTo(); isPublic() is the same rule for a loaded model.
+     */
+    public function scopePublic(Builder $query): void
+    {
+        $query->where('annual_reports.verification_status', '!=', 'rejected')
+            ->where(function (Builder $q): void {
+                $q->where('annual_reports.source_type', self::SOURCE_SEEDED)
+                    ->orWhere(function (Builder $published): void {
+                        $published->whereNotNull('annual_reports.published_at')
+                            ->where('annual_reports.verification_status', 'verified');
+                    });
+            });
+    }
+
+    public function scopeVisibleTo(Builder $query, ?User $user): void
+    {
+        if ($user?->canVerifyMetrics()) {
+            return;
+        }
+
+        $query->where(function (Builder $q) use ($user): void {
+            $q->where(fn (Builder $public) => $public->public());
+            if ($user !== null) {
+                $q->orWhere('annual_reports.uploaded_by', $user->id);
+            }
+        });
+    }
+
+    public function isPublic(): bool
+    {
+        if ($this->verification_status === 'rejected') {
+            return false;
+        }
+
+        return $this->source_type === self::SOURCE_SEEDED
+            || ($this->published_at !== null && $this->verification_status === 'verified');
+    }
 
     public function bank(): BelongsTo
     {

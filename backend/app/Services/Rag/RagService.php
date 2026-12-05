@@ -5,6 +5,7 @@ namespace App\Services\Rag;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\FinancialMetric;
+use App\Models\User;
 use App\Services\Financial\FinancialDataService;
 use App\Services\Rag\Contracts\GenerationProvider;
 use App\Services\Rag\Exceptions\RagProviderException;
@@ -23,12 +24,18 @@ class RagService
     /**
      * Process a user question through the BankLens hybrid RAG pipeline and persist conversation history.
      *
-     * @param  array{conversation_id?: int|null, bank_slug?: string|null, financial_year_label?: string|null}  $options
+     * @param  array{conversation?: ChatConversation|null, token_hash?: string|null, bank_slug?: string|null, financial_year_label?: string|null}  $options
+     * @param  User|null  $viewer  Decides which reports may be used as evidence.
      * @return array<string, mixed>
      */
-    public function answerQuestion(string $question, array $options = []): array
+    public function answerQuestion(string $question, array $options = [], ?User $viewer = null): array
     {
-        $conversation = $this->resolveConversation($question, $options);
+        $conversation = $options['conversation'] ?? ChatConversation::create([
+            'token_hash' => $options['token_hash'] ?? null,
+            'title' => mb_substr(trim($question), 0, 80),
+            'bank_filter' => $options['bank_slug'] ?? null,
+            'year_filter' => $options['financial_year_label'] ?? null,
+        ]);
 
         ChatMessage::create([
             'chat_conversation_id' => $conversation->id,
@@ -60,7 +67,7 @@ class RagService
 
         if ($classification['has_narrative'] || $intent === 'mixed' || $structuredFacts === []) {
             $topK = (int) config('banklens.rag.top_k', 6);
-            $chunks = $this->retrievalService->retrieve($question, $filters, $topK);
+            $chunks = $this->retrievalService->retrieve($question, [...$filters, 'viewer' => $viewer], $topK);
             foreach ($chunks as $chunk) {
                 $sourceId = 'SRC-'.$srcCounter++;
                 $evidenceMap[$sourceId] = [
@@ -158,25 +165,6 @@ class RagService
         ]);
 
         return $this->formatResponse($conversation, $assistantMessage, $citations);
-    }
-
-    /**
-     * @param  array{conversation_id?: int|null, bank_slug?: string|null, financial_year_label?: string|null}  $options
-     */
-    private function resolveConversation(string $question, array $options): ChatConversation
-    {
-        if (! empty($options['conversation_id'])) {
-            $existing = ChatConversation::find($options['conversation_id']);
-            if ($existing !== null) {
-                return $existing;
-            }
-        }
-
-        return ChatConversation::create([
-            'title' => mb_substr(trim($question), 0, 80),
-            'bank_filter' => $options['bank_slug'] ?? null,
-            'year_filter' => $options['financial_year_label'] ?? null,
-        ]);
     }
 
     /**

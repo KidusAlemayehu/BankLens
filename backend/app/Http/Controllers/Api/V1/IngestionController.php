@@ -8,6 +8,7 @@ use App\Jobs\ProcessAnnualReport;
 use App\Models\AnnualReport;
 use App\Models\IngestionJob;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
 
 class IngestionController extends Controller
 {
@@ -15,6 +16,7 @@ class IngestionController extends Controller
     {
         $validated = $request->validated();
         $report = AnnualReport::findOrFail((int) $validated['annual_report_id']);
+        Gate::authorize('ingest', $report);
         $generateEmbeddings = (bool) ($validated['generate_embeddings'] ?? true);
 
         $job = IngestionJob::create([
@@ -37,10 +39,10 @@ class IngestionController extends Controller
 
     public function show(IngestionJob $job): JsonResponse
     {
-        $job->load('annualReport');
+        Gate::authorize('viewInternals', $job->annualReport);
 
         return response()->json([
-            'job' => $job,
+            'job' => $job->withoutRelations(),
         ]);
     }
 }

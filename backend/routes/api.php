@@ -17,7 +17,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class);
 
     // Lightweight Bearer token authentication for upload, bank registration, and verification workflows
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::middleware('auth:api')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -26,6 +26,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/reports/upload', [ReportUploadController::class, 'store'])->middleware('throttle:upload');
         Route::patch('/reports/{report}/metadata', [ReportController::class, 'updateMetadata']);
         Route::patch('/reports/{report}/verify', [MetricVerificationController::class, 'verifyReport']);
+        Route::post('/reports/{report}/publish', [ReportController::class, 'publish']);
+        Route::delete('/reports/{report}/publish', [ReportController::class, 'unpublish']);
+        Route::post('/ingestion/reports', [IngestionController::class, 'store'])->middleware('throttle:ingestion');
+        Route::get('/ingestion/jobs/{job}', [IngestionController::class, 'show']);
         Route::patch('/financial-metrics/{metric}/verify', [MetricVerificationController::class, 'verifyMetric']);
     });
 
@@ -49,8 +53,5 @@ Route::prefix('v1')->group(function (): void {
 
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:chat');
     Route::get('/chat/conversations', [ChatController::class, 'conversations']);
-    Route::get('/chat/conversations/{conversation}', [ChatController::class, 'showConversation']);
-
-    Route::post('/ingestion/reports', [IngestionController::class, 'store'])->middleware('throttle:ingestion');
-    Route::get('/ingestion/jobs/{job}', [IngestionController::class, 'show']);
+    Route::get('/chat/conversations/{conversation}', [ChatController::class, 'showConversation'])->whereNumber('conversation');
 });

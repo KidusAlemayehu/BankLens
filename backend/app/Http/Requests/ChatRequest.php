@@ -18,7 +18,7 @@ class ChatRequest extends FormRequest
     {
         return [
             'question' => ['required', 'string', 'min:3', 'max:1500'],
-            'conversation_id' => ['nullable', 'integer', 'exists:chat_conversations,id'],
+            'conversation_id' => ['nullable', 'integer', 'min:1'],
             'bank_slug' => ['nullable', 'string', 'max:64', 'exists:banks,slug'],
             'financial_year_label' => ['nullable', 'string', 'max:32'],
         ];
