@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ExternalLink,
@@ -13,14 +13,13 @@ import {
   ChatConversationSummary,
   ChatMessageItem,
 } from '@/lib/types';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getStoredChatToken, setStoredChatToken } from '@/lib/api';
 import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Card, NoticeBanner, PageHeader } from '@/components/ui/Primitives';
 
 interface AssistantClientProps {
   banks: BankSummary[];
-  initialConversations: ChatConversationSummary[];
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -30,12 +29,15 @@ const SUGGESTED_QUESTIONS = [
   'Explain Zemen Bank profitability using both financial figures and report commentary.',
 ];
 
-export function AssistantClient({
-  banks,
-  initialConversations,
-}: AssistantClientProps) {
-  const [conversations, setConversations] =
-    useState<ChatConversationSummary[]>(initialConversations);
+function chatHeaders(): Record<string, string> {
+  const chatToken = getStoredChatToken();
+  return chatToken ? { 'X-Chat-Token': chatToken } : {};
+}
+
+export function AssistantClient({ banks }: AssistantClientProps) {
+  const [conversations, setConversations] = useState<ChatConversationSummary[]>(
+    []
+  );
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [question, setQuestion] = useState<string>('');
@@ -45,6 +47,32 @@ export function AssistantClient({
   const [error, setError] = useState<string | null>(null);
   const tempIdRef = useRef<number>(-1);
 
+  const refreshConversations = useCallback(async () => {
+    const res = await apiFetch<{ data: ChatConversationSummary[] }>(
+      '/chat/conversations',
+      { headers: chatHeaders() }
+    );
+    setConversations(res.data);
+  }, []);
+
+  // History needs this browser's private token, so it cannot be loaded on the server.
+  useEffect(() => {
+    if (!getStoredChatToken()) return;
+    let active = true;
+    apiFetch<{ data: ChatConversationSummary[] }>('/chat/conversations', {
+      headers: chatHeaders(),
+    })
+      .then((res) => {
+        if (active) setConversations(res.data);
+      })
+      .catch(() => {
+        // the assistant still works without its history list
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function loadConversation(id: number) {
     setError(null);
     setLoading(true);
@@ -52,7 +80,7 @@ export function AssistantClient({
       const data = await apiFetch<{
         id: number;
         messages: ChatMessageItem[];
-      }>(`/chat/conversations/${id}`);
+      }>(`/chat/conversations/${id}`, { headers: chatHeaders() });
       setConversationId(data.id);
       setMessages(data.messages);
     } catch (err) {
@@ -95,9 +123,11 @@ export function AssistantClient({
     try {
       const res = await apiFetch<{
         conversation_id: number;
+        chat_token?: string;
         message: ChatMessageItem;
       }>('/chat', {
         method: 'POST',
+        headers: chatHeaders(),
         body: JSON.stringify({
           question: prompt,
           conversation_id: conversationId,
@@ -106,13 +136,11 @@ export function AssistantClient({
         }),
       });
 
+      if (res.chat_token) setStoredChatToken(res.chat_token);
       setConversationId(res.conversation_id);
       setMessages((prev) => [...prev, res.message]);
 
-      const convRes = await apiFetch<{ data: ChatConversationSummary[] }>(
-        '/chat/conversations'
-      );
-      setConversations(convRes.data);
+      await refreshConversations();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chat request failed');
     } finally {

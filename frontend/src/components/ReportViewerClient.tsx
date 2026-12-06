@@ -69,7 +69,7 @@ export function ReportViewerClient({
   const requiresAuthPdf = Boolean(
     currentReport.source_type &&
       currentReport.source_type !== 'seeded' &&
-      !(currentReport.verification_status === 'verified' && currentReport.indexed_at)
+      !currentReport.is_public
   );
 
   useEffect(() => {

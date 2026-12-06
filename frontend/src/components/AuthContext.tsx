@@ -13,6 +13,7 @@ import {
   loginApi,
   logoutApi,
   setStoredAuthToken,
+  setStoredChatToken,
 } from '@/lib/api';
 import type { AuthUser } from '@/lib/types';
 
@@ -88,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     const activeToken = token || getStoredAuthToken();
     setStoredAuthToken(null);
+    // Signed-in answers may quote private reports, so the next user of this browser must not inherit them.
+    setStoredChatToken(null);
     setToken(null);
     setUser(null);
     if (activeToken) {

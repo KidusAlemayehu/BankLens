@@ -1,33 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { KeyRound, ShieldCheck, X } from 'lucide-react';
+import { KeyRound, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
-
-const DEMO_ACCOUNTS = [
-  {
-    label: 'Reviewer / Admin',
-    email: 'reviewer@banklens.local',
-    password: 'BankLensReview!2026',
-    note: 'Upload, register banks, and verify metrics',
-  },
-  {
-    label: 'Analyst (Uploader)',
-    email: 'analyst@banklens.local',
-    password: 'BankLensUpload!2026',
-    note: 'Upload annual reports and confirm metadata',
-  },
-  {
-    label: 'Viewer (Read-only)',
-    email: 'viewer@banklens.local',
-    password: 'BankLensView!2026',
-    note: 'Inspect verified corpus only',
-  },
-];
 
 export function SignInModal() {
   const { loginModalOpen, setLoginModalOpen, login, loading } = useAuth();
-  const [email, setEmail] = useState('reviewer@banklens.local');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -40,18 +19,6 @@ export function SignInModal() {
     setError(null);
     try {
       await login(email.trim(), password);
-      setPassword('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in.');
-    }
-  }
-
-  async function handleQuickSignIn(demoEmail: string, demoPassword: string) {
-    setError(null);
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    try {
-      await login(demoEmail, demoPassword);
       setPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -108,7 +75,7 @@ export function SignInModal() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#DFE7E3] bg-white px-3 py-2 text-sm text-[#172B2A] outline-none focus:border-[#0D9488]"
-              placeholder="analyst@banklens.local"
+              placeholder="name@example.com"
             />
           </div>
 
@@ -144,34 +111,6 @@ export function SignInModal() {
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <div className="mt-5 border-t border-[#DFE7E3] pt-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#0D9488]" strokeWidth={1.75} />
-            <span>Seeded Local Accounts</span>
-          </div>
-          <div className="mt-2.5 grid gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickSignIn(acc.email, acc.password)}
-                className="flex items-center justify-between rounded-lg border border-[#DFE7E3] bg-[#F7FAF9] px-3 py-2 text-left transition-colors hover:border-[#0D9488]/40 hover:bg-[#E7EFEC]/60"
-              >
-                <div>
-                  <div className="text-xs font-medium text-[#172B2A]">
-                    {acc.label}
-                  </div>
-                  <div className="text-[11px] text-[#64748B]">{acc.note}</div>
-                </div>
-                <span className="text-[11px] font-medium text-[#0D9488]">
-                  Use
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { AssistantClient } from '@/components/AssistantClient';
 import { ReportViewerClient } from '@/components/ReportViewerClient';
 import { ReportsLibraryClient } from '@/components/ReportsLibraryClient';
 import { ReportWorkflowPanel } from '@/components/ReportWorkflowPanel';
+import { SignInModal } from '@/components/SignInModal';
 import * as AuthContextModule from '@/components/AuthContext';
 import {
   AnnualReportItem,
@@ -180,6 +181,7 @@ const SAMPLE_OVERVIEW: DashboardOverviewPayload = {
 describe('BankLens Frontend Components', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
   });
 
   it('renders overview dashboard with currency guard, KPI units, and interactive filters', () => {
@@ -421,7 +423,7 @@ describe('BankLens Frontend Components', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<AssistantClient banks={SAMPLE_BANKS} initialConversations={[]} />);
+    render(<AssistantClient banks={SAMPLE_BANKS} />);
 
     const input = screen.getByPlaceholderText(/Ask a numerical, narrative, or mixed question/i);
     fireEvent.change(input, {
@@ -496,7 +498,7 @@ describe('BankLens Frontend Components', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<AssistantClient banks={SAMPLE_BANKS} initialConversations={[]} />);
+    render(<AssistantClient banks={SAMPLE_BANKS} />);
 
     const input = screen.getByPlaceholderText(/Ask a numerical, narrative, or mixed question/i);
     fireEvent.change(input, { target: { value: 'Summarize Zemen Bank highlights' } });
@@ -530,7 +532,7 @@ describe('BankLens Frontend Components', () => {
       })
     );
 
-    render(<AssistantClient banks={SAMPLE_BANKS} initialConversations={[]} />);
+    render(<AssistantClient banks={SAMPLE_BANKS} />);
 
     const input = screen.getByPlaceholderText(/Ask a numerical, narrative, or mixed question/i);
     fireEvent.change(input, { target: { value: 'Test error handling' } });
@@ -790,5 +792,105 @@ describe('BankLens Frontend Components', () => {
         expect.objectContaining({ verification_status: 'verified' })
       );
     });
+  });
+
+  it('keeps the chat token and sends it with history and follow-up requests', async () => {
+    const chatToken = 'a'.repeat(40);
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () =>
+          url.endsWith('/chat')
+            ? {
+                conversation_id: 7,
+                chat_token: chatToken,
+                message: {
+                  id: 1,
+                  role: 'assistant',
+                  content: 'An answer.',
+                  citations: [],
+                  calculations: [],
+                  metadata: {},
+                  created_at: null,
+                },
+              }
+            : { data: [{ id: 7, title: 'My saved question', bank_filter: null, year_filter: null }] },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { unmount } = render(<AssistantClient banks={SAMPLE_BANKS} />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Explain Zemen Bank profitability/i }));
+    expect(await screen.findByText('My saved question')).toBeInTheDocument();
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Chat-Token');
+    expect(fetchMock.mock.calls[1][1].headers).toHaveProperty('X-Chat-Token', chatToken);
+
+    unmount();
+    render(<AssistantClient banks={SAMPLE_BANKS} />);
+    expect(await screen.findByText('My saved question')).toBeInTheDocument();
+  });
+
+  it('offers no built-in accounts or passwords on the sign-in dialog', () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: null,
+      token: null,
+      loading: false,
+      loginModalOpen: true,
+      setLoginModalOpen: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+    render(<SignInModal />);
+    expect(screen.getByLabelText('Email address')).toHaveValue('');
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('lets a reviewer publish a verified report, but not an unverified one', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: {
+        id: 1,
+        name: 'Lead Reviewer',
+        email: 'reviewer@example.test',
+        role: 'reviewer',
+        capabilities: { can_upload_reports: true, can_register_banks: true, can_verify_metrics: true },
+      },
+      token: 'reviewer-token',
+      loading: false,
+      loginModalOpen: false,
+      setLoginModalOpen: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+    const report = {
+      id: 99,
+      bank_id: 1,
+      report_key: 'upload-1',
+      source_type: 'user_uploaded',
+      title: 'Upload',
+      verification_status: 'pending_review',
+      published_at: null,
+    } as AnnualReportItem;
+    const published = { ...report, verification_status: 'verified', published_at: '2026-12-24T00:00:00Z' };
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => (url.endsWith('/publish') ? { data: published } : { metrics: [], jobs: [] }),
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onReportUpdated = vi.fn();
+    const props = { onReportUpdated, onJumpToPage: vi.fn() };
+
+    const { rerender } = render(<ReportWorkflowPanel report={report} {...props} />);
+    expect(screen.getByRole('button', { name: 'Publish Report' })).toBeDisabled();
+
+    rerender(<ReportWorkflowPanel report={{ ...report, verification_status: 'verified' }} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Report' }));
+    await waitFor(() => expect(onReportUpdated).toHaveBeenCalledWith(published));
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/reports/upload-1/publish'),
+      expect.objectContaining({ method: 'POST' })
+    );
   });
 });

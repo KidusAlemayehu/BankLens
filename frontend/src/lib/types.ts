@@ -137,6 +137,8 @@ export interface AnnualReportItem {
   downloaded_at: string | null;
   uploaded_at?: string | null;
   indexed_at?: string | null;
+  published_at?: string | null;
+  is_public?: boolean;
   page_count: number;
   extraction_status: string;
   verification_status: string;

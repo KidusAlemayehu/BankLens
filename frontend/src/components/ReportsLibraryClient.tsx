@@ -372,7 +372,7 @@ export function ReportsLibraryClient({
         void loadReports(token);
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
-          const existing = err.payload?.existing_report as
+          const existing = (err.payload?.existing_report ?? undefined) as
             | AnnualReportItem
             | undefined;
           setSubmissions((prev) =>

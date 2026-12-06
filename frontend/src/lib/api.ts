@@ -50,6 +50,35 @@ export function setStoredAuthToken(token: string | null): void {
   }
 }
 
+const CHAT_TOKEN_STORAGE_KEY = 'banklens_chat_token';
+
+/** Private key to this browser's chat history. The server stores only its hash. */
+export function getStoredChatToken(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.localStorage.getItem(CHAT_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredChatToken(token: string | null): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (token) {
+      window.localStorage.setItem(CHAT_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(CHAT_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors in restricted environments
+  }
+}
+
 export function getServerApiBase(): string {
   return (
     process.env.INTERNAL_API_BASE_URL ||
@@ -247,6 +276,17 @@ export async function verifyReportApi(
   return apiFetch(`/reports/${encodeURIComponent(reportKey)}/verify`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
+    token,
+  });
+}
+
+export async function setReportPublishedApi(
+  reportKey: string,
+  published: boolean,
+  token?: string | null
+): Promise<{ data: AnnualReportItem }> {
+  return apiFetch(`/reports/${encodeURIComponent(reportKey)}/publish`, {
+    method: published ? 'POST' : 'DELETE',
     token,
   });
 }

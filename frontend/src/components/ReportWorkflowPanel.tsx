@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Globe,
   HelpCircle,
   Loader2,
   Save,
@@ -14,6 +15,7 @@ import {
 import {
   apiFetch,
   formatFileSize,
+  setReportPublishedApi,
   updateReportMetadataApi,
   verifyMetricApi,
   verifyReportApi,
@@ -154,8 +156,11 @@ export function ReportWorkflowPanel({
 
   const canConfirmMetadata = Boolean(
     user &&
-      (user.capabilities.can_verify_metrics || user.id === report.uploaded_by)
+      (user.capabilities.can_verify_metrics ||
+        (user.id === report.uploaded_by &&
+          report.verification_status !== 'verified'))
   );
+  const isSeeded = (report.source_type ?? 'seeded') === 'seeded';
   const canVerify = Boolean(user?.capabilities.can_verify_metrics);
 
   async function handleVerifyMetric(
@@ -207,6 +212,10 @@ export function ReportWorkflowPanel({
       onReportUpdated({
         ...report,
         verification_status: res.report_verification_status,
+        // Leaving "verified" withdraws the report on the server too.
+        ...(res.report_verification_status === 'verified' || isSeeded
+          ? {}
+          : { published_at: null, is_public: false }),
       });
       setWorkflowFeedback({
         tone: 'positive',
@@ -249,6 +258,37 @@ export function ReportWorkflowPanel({
           err instanceof Error
             ? err.message
             : 'Unable to update report verification status.',
+      });
+    } finally {
+      setVerifyingReport(false);
+    }
+  }
+
+  async function handlePublish(published: boolean) {
+    if (!token || !canVerify) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setVerifyingReport(true);
+    setWorkflowFeedback(null);
+    try {
+      const res = await setReportPublishedApi(
+        report.report_key,
+        published,
+        token
+      );
+      onReportUpdated(res.data);
+      setWorkflowFeedback({
+        tone: 'positive',
+        text: published
+          ? 'Report published. Everyone can now read it, and its verified figures appear in analytics.'
+          : 'Report withdrawn. Only reviewers and its uploader can see it now.',
+      });
+    } catch (err) {
+      setWorkflowFeedback({
+        tone: 'negative',
+        text:
+          err instanceof Error ? err.message : 'Unable to change publication.',
       });
     } finally {
       setVerifyingReport(false);
@@ -360,7 +400,7 @@ export function ReportWorkflowPanel({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-[#64748B]">
-              Only <strong className="text-[#172B2A]">verified</strong> metrics feed the BankLens analytics dashboard and peer comparisons. Candidate facts below show page provenance for review.
+              Only <strong className="text-[#172B2A]">verified</strong> metrics of published reports feed the analytics dashboard and peer comparisons. Candidate facts below show page provenance for review.
             </p>
             {canVerify && (
               <div className="flex flex-wrap items-center gap-2">
@@ -382,6 +422,29 @@ export function ReportWorkflowPanel({
                   <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Reject Report</span>
                 </button>
+                {!isSeeded && (
+                  <button
+                    type="button"
+                    disabled={
+                      verifyingReport ||
+                      (!report.published_at &&
+                        report.verification_status !== 'verified')
+                    }
+                    title={
+                      !report.published_at &&
+                      report.verification_status !== 'verified'
+                        ? 'Verify the report before publishing it'
+                        : undefined
+                    }
+                    onClick={() => void handlePublish(!report.published_at)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DFE7E3] bg-white px-2.5 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#E7EFEC] disabled:opacity-50"
+                  >
+                    <Globe className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>
+                      {report.published_at ? 'Unpublish Report' : 'Publish Report'}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
           </div>
