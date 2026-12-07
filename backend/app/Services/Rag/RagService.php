@@ -12,6 +12,8 @@ use App\Services\Rag\Exceptions\RagProviderException;
 
 class RagService
 {
+    private const MAX_FACTS = 40;
+
     public function __construct(
         private readonly QuestionClassifier $classifier,
         private readonly FinancialDataService $financialDataService,
@@ -52,6 +54,7 @@ class RagService
         ];
 
         $structuredFacts = [];
+        $factsOmitted = 0;
         $calculations = [];
         $evidenceMap = [];
         $srcCounter = 1;
@@ -61,7 +64,7 @@ class RagService
                 $filters['bank_slug'],
                 $filters['financial_year_label']
             );
-            $structuredFacts = $this->summarizeStructuredFacts($filters, $evidenceMap, $srcCounter);
+            $structuredFacts = $this->summarizeStructuredFacts($question, $filters, $evidenceMap, $srcCounter, $factsOmitted);
             $calculations = $this->extractCalculationsSummary($overview);
         }
 
@@ -121,7 +124,8 @@ class RagService
                 $intent,
                 $structuredFacts,
                 $calculations,
-                $evidenceMap
+                $evidenceMap,
+                $factsOmitted
             );
 
             $generation = $this->generationProvider->generate($systemPrompt, $userPrompt);
@@ -172,14 +176,16 @@ class RagService
      * @param  array<string, array<string, mixed>>  $evidenceMap
      * @return array<int, array<string, mixed>>
      */
-    private function summarizeStructuredFacts(array $filters, array &$evidenceMap, int &$srcCounter): array
+    private function summarizeStructuredFacts(string $question, array $filters, array &$evidenceMap, int &$srcCounter, int &$omitted): array
     {
         $metrics = $this->financialDataService->queryMetrics([
             'bank_slugs' => ! empty($filters['bank_slug']) ? [$filters['bank_slug']] : [],
             'years' => ! empty($filters['financial_year_label']) ? [$filters['financial_year_label']] : [],
-        ]);
+            'metric_codes' => $this->classifier->metricCodes($question),
+        ])->sortByDesc('period_end');
+        $omitted = max(0, $metrics->count() - self::MAX_FACTS);
 
-        return $metrics->take(40)->map(function (FinancialMetric $m) use (&$evidenceMap, &$srcCounter): array {
+        return $metrics->take(self::MAX_FACTS)->map(function (FinancialMetric $m) use (&$evidenceMap, &$srcCounter): array {
             $firstEvidence = $m->evidence->first();
             $sourceId = null;
 

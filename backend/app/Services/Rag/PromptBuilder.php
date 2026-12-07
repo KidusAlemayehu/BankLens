@@ -29,7 +29,8 @@ class PromptBuilder
         string $intent,
         array $structuredFacts,
         array $calculations,
-        array $evidenceMap
+        array $evidenceMap,
+        int $factsOmitted = 0
     ): string {
         $sections = [
             "USER QUESTION:\n{$question}",
@@ -38,6 +39,10 @@ class PromptBuilder
 
         if ($structuredFacts !== []) {
             $sections[] = "VERIFIED STRUCTURED FINANCIAL FACTS (Authoritative):\n".json_encode($structuredFacts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        }
+
+        if ($factsOmitted > 0) {
+            $sections[] = "NOTE: {$factsOmitted} older verified facts are not listed. Say so if the question needs them.";
         }
 
         if ($calculations !== []) {
