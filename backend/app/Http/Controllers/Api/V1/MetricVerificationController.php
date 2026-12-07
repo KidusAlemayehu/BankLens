@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class MetricVerificationController extends Controller
 {
@@ -34,6 +35,10 @@ class MetricVerificationController extends Controller
                         ? strtoupper((string) $validated[$field])
                         : $validated[$field]);
             }
+        }
+
+        if ($status === 'verified' && ($update['unit_scale'] ?? $metric->unit_scale) === 'unknown') {
+            throw ValidationException::withMessages(['unit_scale' => 'Set the unit scale before verifying this figure.']);
         }
 
         $metric->update($update);

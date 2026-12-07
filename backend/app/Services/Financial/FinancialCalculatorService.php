@@ -8,10 +8,10 @@ use Illuminate\Support\Collection;
 class FinancialCalculatorService
 {
     private const SCALE_TO_UNITS = [
-        'units' => 1.0,
-        'thousands' => 1_000.0,
-        'millions' => 1_000_000.0,
-        'billions' => 1_000_000_000.0,
+        'units' => '1',
+        'thousands' => '1000',
+        'millions' => '1000000',
+        'billions' => '1000000000',
     ];
 
     /**
@@ -154,21 +154,15 @@ class FinancialCalculatorService
      * Normalize monetary scale ONLY within the exact same currency.
      */
     public function convertSameCurrencyScale(
-        float $value,
+        string $value,
         string $fromScale,
         string $toScale
-    ): ?float {
+    ): ?string {
         if (! isset(self::SCALE_TO_UNITS[$fromScale], self::SCALE_TO_UNITS[$toScale])) {
             return null;
         }
 
-        if ($fromScale === $toScale) {
-            return $value;
-        }
-
-        $units = $value * self::SCALE_TO_UNITS[$fromScale];
-
-        return round($units / self::SCALE_TO_UNITS[$toScale], 4);
+        return bcround(bcdiv(bcmul($value, self::SCALE_TO_UNITS[$fromScale], 4), self::SCALE_TO_UNITS[$toScale], 12), 4);
     }
 
     /**

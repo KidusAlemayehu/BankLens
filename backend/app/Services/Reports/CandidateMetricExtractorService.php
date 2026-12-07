@@ -39,17 +39,9 @@ class CandidateMetricExtractorService
         $pages = $report->pages()->orderBy('page_number')->get();
 
         $found = [];
-        $detectedScale = $report->unit_scale && $report->unit_scale !== 'unknown'
-            ? $report->unit_scale
-            : 'thousands';
-
         foreach ($pages as $page) {
             $text = (string) $page->text_content;
-            if (preg_match("/(birr|etb|kshs|kes|usd)\s*['’]?\s*000|\bin\s+thousands/i", $text)) {
-                $detectedScale = 'thousands';
-            } elseif (preg_match('/in\s+millions/i', $text)) {
-                $detectedScale = 'millions';
-            }
+            $pageScale = $this->detectScale($text);
 
             $lower = mb_strtolower($text);
             $isPrimaryStatement = str_contains($lower, 'statement of financial position')
@@ -69,6 +61,7 @@ class CandidateMetricExtractorService
             $tables = is_array($page->tables_json) ? $page->tables_json : [];
             foreach ($tables as $tbl) {
                 $rows = $tbl['rows'] ?? [];
+                $tableScale = $this->detectScale(implode(' ', array_map('strval', $tbl['headers'] ?? []))) ?? $pageScale;
                 foreach ($rows as $row) {
                     if (! is_array($row) || count($row) < 2) {
                         continue;
@@ -92,6 +85,7 @@ class CandidateMetricExtractorService
                             'page_number' => $page->page_number,
                             'table_name' => 'Extracted Table '.(($tbl['table_index'] ?? 0) + 1),
                             'extraction_method' => $page->extraction_method,
+                            'scale' => $tableScale,
                         ];
                     }
                 }
@@ -125,6 +119,7 @@ class CandidateMetricExtractorService
                                 'page_number' => $page->page_number,
                                 'table_name' => 'Statement Line Extraction',
                                 'extraction_method' => $page->extraction_method,
+                                'scale' => $pageScale,
                             ];
 
                             continue;
@@ -151,6 +146,7 @@ class CandidateMetricExtractorService
                                     'page_number' => $page->page_number,
                                     'table_name' => 'Primary Financial Statement',
                                     'extraction_method' => $page->extraction_method,
+                                    'scale' => $pageScale,
                                 ];
                             }
                         }
@@ -165,7 +161,7 @@ class CandidateMetricExtractorService
         }
 
         $createdCount = 0;
-        DB::transaction(function () use ($found, $definitions, $report, $detectedScale, &$createdCount): void {
+        DB::transaction(function () use ($found, $definitions, $report, &$createdCount): void {
             foreach ($found as $code => $item) {
                 $def = $definitions->get($code);
                 if ($def === null) {
@@ -182,6 +178,8 @@ class CandidateMetricExtractorService
                     continue;
                 }
 
+                [$scale, $scaleNote] = $this->resolveScale($item['scale'], $report->unit_scale);
+
                 $metric = FinancialMetric::updateOrCreate(
                     [
                         'annual_report_id' => $report->id,
@@ -196,10 +194,10 @@ class CandidateMetricExtractorService
                         'financial_year_label' => $report->financial_year_label ?: 'Unknown',
                         'value_numeric' => number_format($item['value'], 4, '.', ''),
                         'currency_code' => $report->currency_code ?: $report->bank->currency_code,
-                        'unit_scale' => $detectedScale,
+                        'unit_scale' => $scale,
                         'value_type' => 'reported',
                         'verification_status' => 'pending_review',
-                        'notes' => 'Automated candidate extraction pending human reviewer verification.',
+                        'notes' => trim('Automated candidate extraction pending human reviewer verification. '.$scaleNote),
                     ]
                 );
 
@@ -223,6 +221,50 @@ class CandidateMetricExtractorService
         });
 
         return $createdCount;
+    }
+
+    /**
+     * Read the unit scale stated in a page or table heading. Returns null when nothing is stated, or when
+     * different scales are, because guessing puts the figure wrong by a factor of 1,000.
+     */
+    private function detectScale(string $text): ?string
+    {
+        $currency = '(?:birr|etb|kshs?|shs|kes|usd)\.?';
+        $quote = "['\x{2018}\x{2019}\x{0060}\x{00B4}]";
+        $words = ['thousands' => 'thousands?', 'millions' => '(?:millions?|mn|m)', 'billions' => '(?:billions?|bn)'];
+
+        $found = [];
+        foreach ($words as $scale => $word) {
+            $pattern = "\b{$currency}\s*{$quote}?\s*{$word}\b|\bin\s+(?:{$currency}\s*)?{$word}\b";
+            if ($scale === 'thousands') {
+                $pattern .= "|\b{$currency}\s*{$quote}?\s*000\b(?![,.]\d)";
+            }
+            if (preg_match("/{$pattern}/iu", $text) === 1) {
+                $found[] = $scale;
+            }
+        }
+
+        return count($found) === 1 ? $found[0] : null;
+    }
+
+    /**
+     * The figure's own page is the best evidence; the report-wide scale only fills a gap.
+     *
+     * @return array{string, string} Scale and a note for the reviewer.
+     */
+    private function resolveScale(?string $stated, ?string $reportScale): array
+    {
+        $reportScale = in_array($reportScale, [null, '', 'unknown'], true) ? null : $reportScale;
+
+        if ($stated === null) {
+            return $reportScale !== null
+                ? [$reportScale, 'Unit scale taken from the report details, not from the source page.']
+                : ['unknown', 'Unit scale not found on the source page; set it before verifying.'];
+        }
+
+        return [$stated, $reportScale !== null && $reportScale !== $stated
+            ? "Source page states {$stated}, but the report details say {$reportScale}."
+            : ''];
     }
 
     private function matchMetricCode(string $label): ?string

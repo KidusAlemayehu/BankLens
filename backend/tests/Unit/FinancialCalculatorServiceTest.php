@@ -57,8 +57,8 @@ class FinancialCalculatorServiceTest extends TestCase
 
     public function test_same_currency_scale_conversion_and_comparability_guard(): void
     {
-        $this->assertSame(59.2008, $this->calc->convertSameCurrencyScale(59200.783, 'thousands', 'millions'));
-        $this->assertNull($this->calc->convertSameCurrencyScale(100, 'invalid_scale', 'millions'));
+        $this->assertSame('59.2008', $this->calc->convertSameCurrencyScale('59200.783', 'thousands', 'millions'));
+        $this->assertNull($this->calc->convertSameCurrencyScale('100', 'invalid_scale', 'millions'));
 
         $etbDef = new MetricDefinition(['unit_type' => 'currency']);
         $m1 = new FinancialMetric(['currency_code' => 'ETB', 'reporting_basis' => 'bank_only']);

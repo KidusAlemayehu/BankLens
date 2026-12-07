@@ -87,13 +87,21 @@ class FinancialDataService
 
             foreach ($byYear as $fyLabel => $items) {
                 $lookup = $items->keyBy(fn (FinancialMetric $m) => $m->metricDefinition->code);
-                $assets = $lookup->get('total_assets')?->value_numeric;
-                $deposits = $lookup->get('total_deposits')?->value_numeric;
-                $loans = $lookup->get('loans_and_advances')?->value_numeric;
-                $netProfit = $lookup->get('net_profit')?->value_numeric;
-                $equity = $lookup->get('total_equity')?->value_numeric;
-                $opInc = $lookup->get('operating_income')?->value_numeric;
-                $opExp = $lookup->get('operating_expenses')?->value_numeric;
+                // Figures can be stored in different scales, so bring them to one before dividing them.
+                $inThousands = function (string $code) use ($lookup): ?string {
+                    $metric = $lookup->get($code);
+
+                    return $metric === null ? null : $this->calculator->convertSameCurrencyScale(
+                        (string) $metric->value_numeric, $metric->unit_scale, 'thousands'
+                    );
+                };
+                $assets = $inThousands('total_assets');
+                $deposits = $inThousands('total_deposits');
+                $loans = $inThousands('loans_and_advances');
+                $netProfit = $inThousands('net_profit');
+                $equity = $inThousands('total_equity');
+                $opInc = $inThousands('operating_income');
+                $opExp = $inThousands('operating_expenses');
 
                 $sample = $items->first();
                 $yearsData[] = [
