@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { BankPeriodData } from '@/lib/types';
 import { CHART_PALETTE, CHART_TOOLTIP_STYLE } from '@/lib/chartTheme';
+import { toBillions } from '@/lib/api';
 import { Card } from '@/components/ui/Primitives';
 
 export function BankTrendCharts({
@@ -24,10 +25,10 @@ export function BankTrendCharts({
 }) {
   const chartData = periods.map((p) => ({
     year: p.financial_year_label,
-    assets: Number(((p.metrics.total_assets?.value ?? 0) / 1_000_000).toFixed(2)),
-    deposits: Number(((p.metrics.total_deposits?.value ?? 0) / 1_000_000).toFixed(2)),
-    loans: Number(((p.metrics.loans_and_advances?.value ?? 0) / 1_000_000).toFixed(2)),
-    net_profit: Number(((p.metrics.net_profit?.value ?? 0) / 1_000_000).toFixed(2)),
+    assets: toBillions(p.metrics.total_assets),
+    deposits: toBillions(p.metrics.total_deposits),
+    loans: toBillions(p.metrics.loans_and_advances),
+    net_profit: toBillions(p.metrics.net_profit),
   }));
 
   return (

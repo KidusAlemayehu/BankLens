@@ -54,6 +54,7 @@ export function ReportWorkflowPanel({
   // Per-metric review inline edit notes / values
   const [metricNotes, setMetricNotes] = useState<Record<number, string>>({});
   const [metricValues, setMetricValues] = useState<Record<number, string>>({});
+  const [metricScales, setMetricScales] = useState<Record<number, string>>({});
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [verifyingReport, setVerifyingReport] = useState(false);
   const [workflowFeedback, setWorkflowFeedback] = useState<{
@@ -188,6 +189,7 @@ export function ReportWorkflowPanel({
           ...(parsedVal !== undefined && !Number.isNaN(parsedVal)
             ? { value_numeric: parsedVal }
             : {}),
+          ...(metricScales[m.id] ? { unit_scale: metricScales[m.id] } : {}),
           notes:
             metricNotes[m.id] !== undefined ? metricNotes[m.id] : m.notes,
         },
@@ -201,6 +203,7 @@ export function ReportWorkflowPanel({
                 ...row,
                 verification_status: status,
                 value_numeric: parsedVal ?? row.value_numeric,
+                unit_scale: metricScales[m.id] ?? row.unit_scale,
                 notes:
                   metricNotes[m.id] !== undefined
                     ? metricNotes[m.id]
@@ -489,6 +492,7 @@ export function ReportWorkflowPanel({
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums">
                           {canVerify && m.verification_status !== 'verified' ? (
+                            <div className="flex flex-col items-end">
                             <input
                               type="number"
                               step="any"
@@ -504,6 +508,28 @@ export function ReportWorkflowPanel({
                               }
                               className="w-32 rounded border border-[#DFE7E3] px-2 py-1 text-right text-xs font-medium text-[#172B2A] outline-none focus:border-[#0D9488]"
                             />
+                            {m.unit_type === 'currency' && (
+                              <select
+                                aria-label={`Unit scale for ${m.metric_name}`}
+                                value={metricScales[m.id] ?? m.unit_scale}
+                                onChange={(e) =>
+                                  setMetricScales((prev) => ({
+                                    ...prev,
+                                    [m.id]: e.target.value,
+                                  }))
+                                }
+                                className="mt-1 w-32 rounded border border-[#DFE7E3] bg-white px-2 py-1 text-xs text-[#172B2A] outline-none focus:border-[#0D9488]"
+                              >
+                                <option value="unknown" disabled>
+                                  Choose scale
+                                </option>
+                                <option value="units">Units</option>
+                                <option value="thousands">Thousands</option>
+                                <option value="millions">Millions</option>
+                                <option value="billions">Billions</option>
+                              </select>
+                            )}
+                            </div>
                           ) : (
                             <span className="font-medium text-[#172B2A]">
                               {m.value_numeric.toLocaleString('en-US', {

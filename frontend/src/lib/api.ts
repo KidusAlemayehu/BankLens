@@ -307,6 +307,22 @@ export async function fetchReportPdfBlobUrl(
   return URL.createObjectURL(blob);
 }
 
+const THOUSANDS_PER_SCALE: Record<string, number> = {
+  units: 0.001,
+  thousands: 1,
+  millions: 1_000,
+  billions: 1_000_000,
+};
+
+/** Chart value in billions, using the figure's own scale. Null when missing or unknown, so charts show a gap. */
+export function toBillions(
+  point: { value: number; unit_scale: string } | null | undefined
+): number | null {
+  const factor = point ? THOUSANDS_PER_SCALE[point.unit_scale] : undefined;
+  if (!point || factor === undefined || Number.isNaN(point.value)) return null;
+  return Number(((point.value * factor) / 1_000_000).toFixed(2));
+}
+
 export function formatFinancialValue(
   value: number | null | undefined,
   currencyCode: string,
@@ -320,8 +336,9 @@ export function formatFinancialValue(
     return `${value.toFixed(2)}%`;
   }
 
-  // Values are stored in thousands in our verified reports; format cleanly in Billions/Millions for cards when large.
-  if (unitScale === 'thousands') {
+  const factor = THOUSANDS_PER_SCALE[unitScale];
+  if (factor !== undefined && unitScale !== 'units') {
+    value *= factor;
     const abs = Math.abs(value);
     if (abs >= 1_000_000) {
       return `${currencyCode} ${(value / 1_000_000).toFixed(2)}B`;

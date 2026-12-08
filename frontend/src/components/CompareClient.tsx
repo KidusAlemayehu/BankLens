@@ -17,7 +17,8 @@ import {
   ComparisonPayload,
   MetricDefinitionItem,
 } from '@/lib/types';
-import { apiFetch, formatExactThousands } from '@/lib/api';
+import { apiFetch, formatExactThousands,
+  toBillions, } from '@/lib/api';
 import {
   CHART_PALETTE,
   CHART_SERIES_COLORS,
@@ -87,7 +88,7 @@ export function CompareClient({
   }
 
   const chartRows = useMemo(() => {
-    const byLabel: Record<string, Record<string, string | number>> = {};
+    const byLabel: Record<string, Record<string, string | number | null>> = {};
     for (const row of data.rows) {
       const label = row.financial_year_label;
       if (!byLabel[label]) {
@@ -96,7 +97,7 @@ export function CompareClient({
       const val =
         row.unit_type === 'percentage'
           ? row.value
-          : Number((row.value / 1_000_000).toFixed(2));
+          : toBillions(row);
       byLabel[label][row.bank_name] = val;
     }
     return Object.values(byLabel);

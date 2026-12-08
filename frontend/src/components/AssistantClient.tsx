@@ -325,6 +325,13 @@ export function AssistantClient({ banks }: AssistantClientProps) {
                       />
                     )}
 
+                    {msg.metadata?.uncited === true && (
+                      <NoticeBanner tone="warning" title="No sources cited:">
+                        This answer does not point to a report page. Check it
+                        against the reports before relying on it.
+                      </NoticeBanner>
+                    )}
+
                     {msg.citations && msg.citations.length > 0 && (
                       <div className="border-t border-[#DFE7E3] pt-3 space-y-2">
                         <div className="text-[11px] font-medium uppercase tracking-wide text-[#64748B]">

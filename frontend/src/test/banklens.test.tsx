@@ -7,6 +7,7 @@ import { AssistantClient } from '@/components/AssistantClient';
 import { ReportViewerClient } from '@/components/ReportViewerClient';
 import { ReportsLibraryClient } from '@/components/ReportsLibraryClient';
 import { ReportWorkflowPanel } from '@/components/ReportWorkflowPanel';
+import { formatFinancialValue, toBillions } from '@/lib/api';
 import { SignInModal } from '@/components/SignInModal';
 import * as AuthContextModule from '@/components/AuthContext';
 import {
@@ -781,12 +782,18 @@ describe('BankLens Frontend Components', () => {
     fireEvent.click(screen.getByRole('button', { name: /Jump to p\. 14/i }));
     expect(onJumpToPage).toHaveBeenCalledWith(14);
 
+    fireEvent.change(screen.getByLabelText('Unit scale for Total Assets'), {
+      target: { value: 'millions' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /^Verify$/i }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining('/financial-metrics/501/verify'),
-        expect.objectContaining({ method: 'PATCH' })
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('"unit_scale":"millions"'),
+        })
       );
       expect(onReportUpdated).toHaveBeenCalledWith(
         expect.objectContaining({ verification_status: 'verified' })
@@ -892,5 +899,30 @@ describe('BankLens Frontend Components', () => {
       expect.stringContaining('/reports/upload-1/publish'),
       expect.objectContaining({ method: 'POST' })
     );
+  });
+
+  it('uses each figure\'s own unit scale and never guesses an unknown one', () => {
+    expect(toBillions({ value: 607_197_719, unit_scale: 'thousands' })).toBe(607.2);
+    expect(toBillions({ value: 607_198, unit_scale: 'millions' })).toBe(607.2);
+    expect(toBillions({ value: 607_197_719, unit_scale: 'unknown' })).toBeNull();
+    expect(formatFinancialValue(607_198, 'KES', 'millions')).toBe('KES 607.20B');
+    expect(formatFinancialValue(607_197_719, 'KES', 'thousands')).toBe('KES 607.20B');
+  });
+
+  it('warns when an answer cites no source', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          conversation_id: 1,
+          data: [],
+          message: { id: 1, role: 'assistant', content: 'Unsupported.', citations: [], calculations: [], metadata: { gemini_used: true, uncited: true }, created_at: null },
+        }),
+      })
+    );
+    render(<AssistantClient banks={SAMPLE_BANKS} />);
+    fireEvent.click(screen.getByRole('button', { name: /Explain Zemen Bank profitability/i }));
+    expect(await screen.findByText(/No sources cited/i)).toBeInTheDocument();
   });
 });

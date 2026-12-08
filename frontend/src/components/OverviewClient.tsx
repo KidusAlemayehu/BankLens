@@ -26,7 +26,8 @@ import type {
   DashboardOverviewPayload,
   RegisteredBankOverviewItem,
 } from '@/lib/types';
-import { formatExactThousands, formatFinancialValue } from '@/lib/api';
+import { formatExactThousands, formatFinancialValue,
+  toBillions, } from '@/lib/api';
 import {
   CHART_PALETTE,
   CHART_SERIES_COLORS,
@@ -77,17 +78,6 @@ function getRatioValue(
     return derived;
   }
   return null;
-}
-
-function toBillions(
-  value: number | undefined,
-  unitScale: string
-): number {
-  if (value === undefined || Number.isNaN(value)) return 0;
-  if (unitScale === 'thousands') return Number((value / 1_000_000).toFixed(2));
-  if (unitScale === 'millions') return Number((value / 1_000).toFixed(2));
-  if (unitScale === 'billions') return Number(value.toFixed(2));
-  return Number((value / 1_000_000_000).toFixed(2));
 }
 
 export function OverviewClient({ initialData }: OverviewClientProps) {
@@ -165,23 +155,20 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
           banks,
           data: single.periods.map((p) => ({
             year: p.financial_year_label,
-            assets: toBillions(p.metrics.total_assets?.value, p.unit_scale),
-            deposits: toBillions(p.metrics.total_deposits?.value, p.unit_scale),
-            net_profit: toBillions(p.metrics.net_profit?.value, p.unit_scale),
+            assets: toBillions(p.metrics.total_assets),
+            deposits: toBillions(p.metrics.total_deposits),
+            net_profit: toBillions(p.metrics.net_profit),
           })),
         };
       }
 
-      const byYear: Record<string, Record<string, string | number>> = {};
+      const byYear: Record<string, Record<string, string | number | null>> = {};
       for (const bs of banks) {
         for (const p of bs.periods) {
           if (!byYear[p.financial_year_label]) {
             byYear[p.financial_year_label] = { year: p.financial_year_label };
           }
-          byYear[p.financial_year_label][`${bs.bank.slug}_assets`] = toBillions(
-            p.metrics.total_assets?.value,
-            p.unit_scale
-          );
+          byYear[p.financial_year_label][`${bs.bank.slug}_assets`] = toBillions(p.metrics.total_assets);
         }
       }
 
@@ -440,7 +427,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           {formatFinancialValue(
                             assets?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            assets?.unit_scale ?? latest.unit_scale
                           )}
                         </dd>
                         <dd
@@ -448,7 +435,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           title={formatExactThousands(
                             assets?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            assets?.unit_scale ?? latest.unit_scale
                           )}
                         >
                           {assetsYoy.text}
@@ -463,7 +450,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           {formatFinancialValue(
                             netProfit?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            netProfit?.unit_scale ?? latest.unit_scale
                           )}
                         </dd>
                         <dd
@@ -471,7 +458,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           title={formatExactThousands(
                             netProfit?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            netProfit?.unit_scale ?? latest.unit_scale
                           )}
                         >
                           {profitYoy.text}
@@ -486,7 +473,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           {formatFinancialValue(
                             deposits?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            deposits?.unit_scale ?? latest.unit_scale
                           )}
                         </dd>
                         <dd
@@ -504,7 +491,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           {formatFinancialValue(
                             loans?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            loans?.unit_scale ?? latest.unit_scale
                           )}
                         </dd>
                         <dd className="text-[11px] text-[#64748B] tabular-nums">
@@ -512,7 +499,7 @@ export function OverviewClient({ initialData }: OverviewClientProps) {
                           {formatFinancialValue(
                             opExp?.value,
                             latest.currency_code,
-                            latest.unit_scale
+                            opExp?.unit_scale ?? latest.unit_scale
                           )}
                         </dd>
                       </div>
