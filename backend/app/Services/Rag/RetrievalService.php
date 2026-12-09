@@ -12,32 +12,50 @@ use Illuminate\Support\Facades\DB;
 
 class RetrievalService
 {
+    private const STOP_WORDS = [
+        'the', 'and', 'for', 'was', 'were', 'are', 'did', 'how', 'why', 'who', 'has', 'had', 'its', 'not', 'any', 'all', 'can',
+        'what', 'which', 'when', 'where', 'about', 'their', 'from', 'with', 'have', 'that', 'this', 'does', 'between', 'into',
+    ];
+
+    private const MAX_TERMS = 12;
+
     public function __construct(
         private readonly EmbeddingProvider $embeddingProvider,
     ) {}
 
+    /** Dampens the lead of first place when two rankings are merged; 60 is the usual value. */
+    private const RANK_CONSTANT = 60;
+
     /**
-     * Retrieve top-k relevant document chunks using pgvector cosine distance (with lexical fallback if embeddings unavailable).
+     * Merge vector and keyword rankings. Keyword search always runs, because reports without embeddings
+     * are invisible to vector search.
      *
      * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null, viewer?: User|null}  $filters
      * @return Collection<int, array<string, mixed>>
      */
     public function retrieve(string $question, array $filters = [], int $limit = 6): Collection
     {
-        $model = $this->embeddingProvider->modelName();
-        $dimensions = $this->embeddingProvider->dimensions();
+        $rankings = [$this->searchLexical($question, $filters, $limit)];
 
         try {
+            $dimensions = $this->embeddingProvider->dimensions();
             $queryVector = $this->embeddingProvider->embed($question, $dimensions);
-            $vectorResults = $this->searchByVector($queryVector, $model, $dimensions, $filters, $limit);
-            if ($vectorResults->isNotEmpty()) {
-                return $vectorResults;
-            }
+            array_unshift($rankings, $this->searchByVector($queryVector, $this->embeddingProvider->modelName(), $dimensions, $filters, $limit));
         } catch (RagProviderException) {
-            // Fall back cleanly to PostgreSQL/lexical keyword retrieval when Gemini embeddings are not configured or rate-limited.
+            // Without embeddings the keyword ranking stands alone.
         }
 
-        return $this->searchLexical($question, $filters, $limit);
+        $scores = [];
+        $rows = [];
+        foreach ($rankings as $ranking) {
+            foreach ($ranking->values() as $rank => $row) {
+                $rows[$row['id']] ??= $row;
+                $scores[$row['id']] = ($scores[$row['id']] ?? 0) + 1 / (self::RANK_CONSTANT + $rank + 1);
+            }
+        }
+        arsort($scores);
+
+        return collect(array_keys($scores))->take($limit)->map(fn (int $id): array => $rows[$id])->values();
     }
 
     /**
@@ -85,7 +103,8 @@ class RetrievalService
     }
 
     /**
-     * Lexical retrieval over indexed document_chunks (or report_pages if chunks are not yet created).
+     * Keyword retrieval, ranked by the database over every match: first by how many different terms a chunk
+     * contains, then by how often they occur.
      *
      * @param  array{bank_slug?: string|null, financial_year_label?: string|null, annual_report_id?: int|null, viewer?: User|null}  $filters
      * @return Collection<int, array<string, mixed>>
@@ -94,9 +113,19 @@ class RetrievalService
     {
         $terms = collect(preg_split('/\W+/u', mb_strtolower($question)) ?: [])
             ->filter(fn (string $t): bool => mb_strlen($t) >= 3)
-            ->reject(fn (string $t): bool => in_array($t, ['what', 'which', 'when', 'where', 'about', 'their', 'from', 'with', 'have', 'that', 'this', 'does'], true))
+            ->reject(fn (string $t): bool => in_array($t, self::STOP_WORDS, true))
             ->unique()
-            ->values();
+            ->take(self::MAX_TERMS)
+            ->values()
+            ->all();
+
+        if ($terms === []) {
+            return collect();
+        }
+
+        $contains = 'strpos(LOWER(dc.content), ?) > 0';
+        $distinct = implode(' + ', array_fill(0, count($terms), "CASE WHEN {$contains} THEN 1 ELSE 0 END"));
+        $occurrences = implode(' + ', array_fill(0, count($terms), "(LENGTH(dc.content) - LENGTH(REPLACE(LOWER(dc.content), ?, ''))) / LENGTH(?)"));
 
         $query = DB::table('document_chunks as dc')
             ->join('annual_reports as ar', 'ar.id', '=', 'dc.annual_report_id')
@@ -115,36 +144,21 @@ class RetrievalService
                 'ar.reporting_basis',
                 'b.slug as bank_slug',
                 'b.name as bank_name',
-            ]);
+            ])
+            ->selectRaw("({$distinct})::float / ? as similarity_score", [...$terms, count($terms)])
+            ->where(function ($q) use ($terms, $contains): void {
+                foreach ($terms as $term) {
+                    $q->orWhereRaw($contains, [$term]);
+                }
+            })
+            ->orderByRaw("({$distinct}) DESC", $terms)
+            ->orderByRaw("({$occurrences}) DESC", collect($terms)->flatMap(fn (string $t): array => [$t, $t])->all())
+            ->orderBy('dc.id')
+            ->limit($limit);
 
         $this->applyMetadataFilters($query, $filters);
 
-        if ($terms->isNotEmpty()) {
-            $query->where(function ($q) use ($terms): void {
-                foreach ($terms->take(8) as $term) {
-                    $q->orWhereRaw('LOWER(dc.content) LIKE ?', ['%'.$term.'%']);
-                }
-            });
-        }
-
-        $candidates = collect($query->limit(60)->get());
-
-        return $candidates
-            ->map(function ($row) use ($terms): array {
-                $lower = mb_strtolower((string) $row->content);
-                $hits = 0;
-                foreach ($terms as $term) {
-                    $hits += substr_count($lower, $term);
-                }
-
-                return [
-                    ...(array) $row,
-                    'similarity_score' => $terms->isEmpty() ? 0.1 : round($hits / max(1, $terms->count()), 4),
-                ];
-            })
-            ->sortByDesc('similarity_score')
-            ->take($limit)
-            ->values();
+        return $query->get()->map(fn ($row): array => (array) $row);
     }
 
     /**

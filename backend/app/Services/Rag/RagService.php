@@ -16,6 +16,7 @@ class RagService
 
     public function __construct(
         private readonly QuestionClassifier $classifier,
+        private readonly QuestionScopeDetector $scopeDetector,
         private readonly FinancialDataService $financialDataService,
         private readonly RetrievalService $retrievalService,
         private readonly PromptBuilder $promptBuilder,
@@ -48,9 +49,10 @@ class RagService
         $classification = $this->classifier->classify($question);
         $intent = $classification['intent'];
 
+        $bankSlug = $options['bank_slug'] ?? $this->scopeDetector->bankSlug($question);
         $filters = [
-            'bank_slug' => $options['bank_slug'] ?? $this->detectBankSlug($question),
-            'financial_year_label' => $options['financial_year_label'] ?? $this->detectYearLabel($question),
+            'bank_slug' => $bankSlug,
+            'financial_year_label' => $options['financial_year_label'] ?? $this->scopeDetector->yearLabel($question, $bankSlug, $viewer),
         ];
 
         $structuredFacts = [];
@@ -111,7 +113,6 @@ class RagService
         }
 
         $answerText = '';
-        $citations = [];
         $geminiUsed = false;
         $providerNotice = null;
         $modelUsed = null;
@@ -133,14 +134,7 @@ class RagService
             $modelUsed = $generation->model;
             $latencyMs = $generation->latencyMs;
 
-            $validated = $this->citationValidator->validate($generation->text, $evidenceMap);
-            $answerText = $this->citationValidator->sanitizeAnswer($generation->text, $validated['rejected_ids']);
-            $citations = $validated['citations'];
-
-            // If model omitted [SRC-N] tags despite grounded evidence, attach validated top sources rather than hiding provenance.
-            if ($citations === [] && $evidenceMap !== []) {
-                $citations = array_values(array_slice($evidenceMap, 0, 3));
-            }
+            $answerText = $generation->text;
         } catch (RagProviderException $e) {
             $providerNotice = $e->getMessage();
             $answerText = $this->buildDeterministicFallbackAnswer(
@@ -149,8 +143,12 @@ class RagService
                 $evidenceMap,
                 $providerNotice
             );
-            $citations = array_values(array_slice($evidenceMap, 0, 4));
         }
+
+        // Only sources the answer actually cites are shown; an uncited answer is marked as such, never dressed up.
+        $validated = $this->citationValidator->validate($answerText, $evidenceMap);
+        $answerText = $this->citationValidator->sanitizeAnswer($answerText, $validated['rejected_ids']);
+        $citations = $validated['citations'];
 
         $assistantMessage = ChatMessage::create([
             'chat_conversation_id' => $conversation->id,
@@ -165,6 +163,7 @@ class RagService
                 'latency_ms' => $latencyMs,
                 'provider_notice' => $providerNotice,
                 'filters_applied' => $filters,
+                'uncited' => $citations === [],
             ],
         ]);
 
@@ -303,34 +302,6 @@ class RagService
         }
 
         return implode("\n", $lines);
-    }
-
-    private function detectBankSlug(string $question): ?string
-    {
-        $lower = mb_strtolower($question);
-        if (str_contains($lower, 'zemen')) {
-            return 'zemen-bank';
-        }
-        if (str_contains($lower, 'oromia') || str_contains($lower, 'coopbank oromia')) {
-            return 'coopbank-oromia';
-        }
-        if (str_contains($lower, 'kenya') || str_contains($lower, 'co-op bank kenya') || str_contains($lower, 'coopbank kenya')) {
-            return 'coopbank-kenya';
-        }
-
-        return null;
-    }
-
-    private function detectYearLabel(string $question): ?string
-    {
-        if (preg_match('/\b(2021\/22|2022\/23|2023\/24)\b/', $question, $m)) {
-            return $m[1];
-        }
-        if (preg_match('/\b(2022|2023|2024)\b/', $question, $m)) {
-            return $m[1];
-        }
-
-        return null;
     }
 
     /**

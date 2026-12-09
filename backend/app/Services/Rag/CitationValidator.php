@@ -4,6 +4,9 @@ namespace App\Services\Rag;
 
 class CitationValidator
 {
+    /** Models write both [SRC-1] and [SRC-1, SRC-2]. */
+    private const TAG = '\[SRC-\d+(?:\s*,\s*SRC-\d+)*\]';
+
     /**
      * Extract [SRC-N] IDs referenced in generated text and resolve ONLY those present in trusted evidenceMap.
      *
@@ -12,8 +15,9 @@ class CitationValidator
      */
     public function validate(string $answerText, array $evidenceMap): array
     {
-        preg_match_all('/\[(SRC-\d+)\]/', $answerText, $matches);
-        $mentionedIds = array_values(array_unique($matches[1] ?? []));
+        preg_match_all('/'.self::TAG.'/', $answerText, $tags);
+        preg_match_all('/SRC-\d+/', implode(' ', $tags[0]), $matches);
+        $mentionedIds = array_values(array_unique($matches[0]));
 
         $validated = [];
         $rejected = [];
@@ -44,11 +48,16 @@ class CitationValidator
             return $answerText;
         }
 
-        $clean = $answerText;
-        foreach ($rejectedIds as $badId) {
-            $clean = str_replace("[{$badId}]", '', $clean);
-        }
+        // Remove only the tag and the spaces before it; line breaks are Markdown structure.
+        return trim(preg_replace_callback('/[ \t]*('.self::TAG.')/', function (array $match) use ($rejectedIds): string {
+            preg_match_all('/SRC-\d+/', $match[1], $ids);
+            $kept = array_values(array_diff($ids[0], $rejectedIds));
 
-        return trim(preg_replace('/\s{2,}/', ' ', $clean) ?? $clean);
+            return match (count($kept)) {
+                0 => '',
+                count($ids[0]) => $match[0],
+                default => ' ['.implode(', ', $kept).']',
+            };
+        }, $answerText) ?? $answerText);
     }
 }

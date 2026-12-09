@@ -12,6 +12,7 @@ use App\Services\Rag\Contracts\EmbeddingProvider;
 use App\Services\Rag\Contracts\GenerationProvider;
 use App\Services\Rag\Data\GenerationResult;
 use App\Services\Rag\Exceptions\RagProviderException;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Small builders for banks, reports, chunks and figures, plus fake AI providers.
@@ -108,6 +109,11 @@ trait BuildsCorpus
 
     protected function fakeAi(string $answer = 'Answer.', bool $embeddingsFail = false): void
     {
+        // Routes keep their controller, and so its old fakes, between requests in one test.
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $route->flushController();
+        }
+
         $vector = self::vector([1.0]);
         $this->app->instance(EmbeddingProvider::class, new class($vector, $embeddingsFail) implements EmbeddingProvider
         {
