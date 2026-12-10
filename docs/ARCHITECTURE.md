@@ -61,14 +61,14 @@ flowchart TD
     I --> C[DocumentChunker: Narrative + Header-Preserving Tables]
     C --> E[DocumentIndexer: Idempotent Gemini Embeddings -> indexed_at]
     CM --> HR[Human Reviewer: Verify / Needs Clarification / Reject]
-    HR -- verified --> DASH[Authoritative Dashboard & Peer Comparisons]
+    HR -- verified, then published --> DASH[Authoritative Dashboard & Peer Comparisons]
     E --> VEC[(PostgreSQL + pgvector HNSW Index)]
 ```
 
 ## 4. Hybrid RAG Question Routing & Citation Validation
 
 - Unverified/rejected metrics never enter `FinancialDataService` calculations.
-- Uploaded reports become eligible in `RetrievalService` only after `indexed_at IS NOT NULL` and are excluded immediately if marked `verification_status = 'rejected'`.
+- `AnnualReport::scopePublic()` is the single definition of what a guest may see: seeded reports, and uploads a reviewer has published. The policy, listings, analytics and `RetrievalService` all use it.
 - Frontend `ChatMarkdown` converts LLM/fallback Markdown responses into structured headings, nested lists, tables, and clickable inline `[SRC-N]` page links.
 
 ```mermaid
@@ -77,7 +77,7 @@ flowchart TD
     CL --> NUM{Numerical or Mixed?}
     NUM -- Yes --> SQL[FinancialDataService + FinancialCalculatorService]
     CL --> NAR{Narrative or Mixed?}
-    NAR -- Yes --> RET[RetrievalService: pgvector Cosine Search + Lexical Fallback]
+    NAR -- Yes --> RET[RetrievalService: pgvector + keyword rankings merged]
     SQL --> PB[PromptBuilder with Stable SRC-N IDs]
     RET --> PB
     PB --> GEM[GeminiGenerationProvider via Server API Key]

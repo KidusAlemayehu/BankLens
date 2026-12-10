@@ -12,14 +12,14 @@
   - **The Co-operative Bank of Kenya Limited** (`KES`, `consolidated`, FY `2022`–`2024`)
 - **Dynamic PDF Uploads & Institution Registration:**
   - Role-based Bearer token authentication (`/api/v1/auth/login`, `/auth/me`, `/auth/logout`) backed by `api_tokens` (`viewer`, `uploader`, `reviewer`, `admin` roles in `UserSeeder`).
-  - Authenticated upload endpoint (`POST /api/v1/reports/upload`) with multi-file frontend drag-and-drop, XHR upload progress, PDF MIME + `%PDF-` magic-header validation, configurable `BANKLENS_MAX_UPLOAD_BYTES` limit (`50 MB` default), streaming SHA-256 deduplication (`409 Conflict` on duplicates), UUID private storage on disk `reports_private`, and optional/unknown metadata fields (`unit_scale = unknown`, `reporting_basis = unknown`) confirmable later via `PATCH /api/v1/reports/{report}/metadata`.
+  - Authenticated upload endpoint (`POST /api/v1/reports/upload`) with multi-file frontend drag-and-drop, XHR upload progress, PDF MIME + `%PDF-` magic-header validation, configurable `BANKLENS_MAX_UPLOAD_BYTES` limit (`50 MB` default), streaming SHA-256 deduplication (`409 Conflict` on duplicates), UUID private storage on disk `reports_private`, and optional/unknown metadata fields (`unit_scale = unknown`, `reporting_basis = unknown`) confirmable later via `PATCH /api/v1/reports/{report}/metadata`. A report stays private until a reviewer publishes it (`POST /api/v1/reports/{report}/publish`).
   - Report provenance classification (`seeded`, `user_uploaded`, `admin_uploaded`, `external_import`), omitting internal storage paths from API responses.
   - Authorized bank registration (`POST /api/v1/banks` for `reviewer`/`admin`) with normalized name/slug deduplication (`409 Conflict`).
 - **Python Extraction CLI (`extractor/`):** Streaming SHA-256 verification, page-by-page `PyMuPDF` text + `pdfplumber` table extraction, selective `Tesseract` OCR fallback, path-traversal guards, and resumable JSONL artifacts.
 - **Laravel 13 Backend (`backend/`):**
   - Normalized PostgreSQL 16 + `pgvector` schema (`banks`, `annual_reports`, `report_pages`, `metric_definitions`, `financial_metrics` in `NUMERIC(22,4)`, `metric_evidence`, `document_chunks`, `chat_conversations`, `chat_messages`, `ingestion_jobs`, `users`, `api_tokens`).
   - Unified queue pipeline (`ProcessAnnualReport` via Redis with `[15, 60, 180]` retry backoff): runs Python extraction -> `CandidateMetricExtractorService` (persists `pending_review` candidate metrics with page provenance) -> `DocumentChunker` -> `DocumentIndexer` (sets `indexed_at`).
-  - Human review & verification APIs (`PATCH /api/v1/financial-metrics/{metric}/verify`, `PATCH /api/v1/reports/{report}/verify`); unverified/rejected metrics never enter authoritative analytics (`FinancialDataService`), and uploaded reports enter Hybrid RAG retrieval (`RetrievalService`) only once `indexed_at` is set and `verification_status !== 'rejected'`.
+  - Human review & verification APIs (`PATCH /api/v1/financial-metrics/{metric}/verify`, `PATCH /api/v1/reports/{report}/verify`); unverified/rejected metrics never enter authoritative analytics (`FinancialDataService`), and guests can read, search or ask about an uploaded report only after a reviewer publishes it. Uploaders and reviewers can also ask about private reports they are allowed to open.
   - Deterministic `FinancialCalculatorService` (YoY growth, ROA, ROE, Loan-to-Deposit Ratio, Cost-to-Income Ratio, zero/negative guards, and currency/reporting-basis comparability guards).
   - Server-side Gemini provider contracts (`EmbeddingProvider`, `GenerationProvider`) with `429`/backoff retry handling, `QuestionClassifier`, `PromptBuilder`, `CitationValidator`, and graceful fallback when Gemini is unavailable or rate-limited.
 - **Next.js 16 App Router Frontend (`frontend/`):**
@@ -66,7 +66,7 @@
    docker compose exec --user 1000:1000 backend php artisan banklens:bootstrap-seeded
    ```
 
-   Seeded local accounts (`UserSeeder`) for testing upload & verification workflows:
+   Seeded local accounts (`UserSeeder`, never created when `APP_ENV=production`) for testing upload & verification workflows:
    - `reviewer@banklens.local` / `BankLensReview!2026` (`admin` — upload, register banks, confirm metadata, verify metrics/reports)
    - `analyst@banklens.local` / `BankLensUpload!2026` (`uploader` — upload reports and confirm metadata)
    - `viewer@banklens.local` / `BankLensView!2026` (`viewer` — read-only verified corpus)
@@ -104,11 +104,14 @@ A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens
   ```bash
   docker compose exec -T -w /var/www/extractor --user 1000:1000 backend /opt/extractor-venv/bin/python -m pytest -o cache_dir=/tmp/.pytest_cache -v tests
   ```
-- **Laravel Backend (`phpunit`, 21 tests / 178 assertions, mocked external HTTP / interfaces):**
+- **Laravel Backend (`phpunit`, on PostgreSQL with pgvector, fake AI providers):** the suite wipes its database, so it only runs against `banklens_test`. New Docker volumes create it; on an existing volume, create it once:
+  ```bash
+  docker compose exec -T postgres createdb -U banklens banklens_test
+  ```
   ```bash
   docker compose exec -T --user 1000:1000 backend php artisan test
   ```
-- **Next.js Frontend (`eslint` + `vitest` 8 tests + `next build`):**
+- **Next.js Frontend (`eslint`, `vitest` and `next build`):**
   ```bash
   cd frontend && npm run lint && npm test && npm run build
   ```
@@ -121,9 +124,10 @@ A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens
 ## Security & External AI Data Handling
 
 - `GEMINI_API_KEY` lives exclusively in server-side configuration (`backend/.env`) and is never exposed to Next.js, client bundles, logs, or API payloads.
-- Uploaded PDFs are checked for `%PDF-` magic headers + valid PDF MIME types, hashed with streaming SHA-256 for duplicate detection (`409`), stored on private Laravel disk `reports_private` using UUID filenames (never exposed via `public/storage` and never returned in API resources), and served only to authorized uploaders/reviewers until verified and indexed.
+- Uploaded PDFs are checked for `%PDF-` magic headers + valid PDF MIME types, hashed with streaming SHA-256 for duplicate detection (`409`), stored on private Laravel disk `reports_private` using UUID filenames (never exposed via `public/storage` and never returned in API resources), and served only to authorized uploaders/reviewers until a reviewer publishes the report.
 - Extracted report text is treated strictly as untrusted evidence inside `PromptBuilder`, and all `[SRC-N]` citations are validated against retrieved evidence IDs in `CitationValidator`.
-- Rate limiting is enforced on `/api/v1/reports/upload` (`15 req/min`), `/api/v1/chat` (`20 req/min`), and `/api/v1/ingestion/reports` (`10 req/min`).
+- Chat history belongs to a random token kept in the browser (`X-Chat-Token`); the server stores only its hash. Signing out deletes it.
+- Rate limiting is enforced on `/api/v1/auth/login` (`5/min` per account and address, `20/min` per address), `/api/v1/reports/upload` (`15 req/min`), `/api/v1/chat` (`20 req/min`), and `/api/v1/ingestion/reports` (`10 req/min`).
 
 ## Documentation Index
 - [Architecture & Diagrams](docs/ARCHITECTURE.md)

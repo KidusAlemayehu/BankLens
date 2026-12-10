@@ -51,6 +51,7 @@ sequenceDiagram
     User->>API: PATCH /reports/{report}/metadata (confirm dates, basis, unit scale)
     User->>API: PATCH /financial-metrics/{metric}/verify (reviewer: verified / clarify / reject)
     API->>DB: Update metric verification & recalculate report verification_status
+    User->>API: POST /reports/{report}/publish (reviewer: make the verified report public)
 ```
 
 ---
@@ -60,7 +61,7 @@ sequenceDiagram
 1. **Strict PDF Content & Size Validation (`ReportUploadController`, `UploadReportRequest`):**
    - Validates `application/pdf` / `application/x-pdf` MIME types, inspects the binary `%PDF-` magic header on stream bytes, and enforces `BANKLENS_MAX_UPLOAD_BYTES` (`50 MB` default).
 2. **SHA-256 Deduplication (`409 Conflict`):**
-   - Computes streaming `hash_file('sha256', ...)` before storing; duplicate documents return `409 Conflict` referencing `existing_report` without creating duplicate `annual_reports` or `ingestion_jobs` rows.
+   - Computes streaming `hash_file('sha256', ...)` before storing; duplicate documents return `409 Conflict` (with `existing_report` only if the caller may view it) without creating duplicate `annual_reports` or `ingestion_jobs` rows.
 3. **Private Storage & Path Isolation (`reports_private`):**
    - Uploaded PDFs are persisted with random UUID filenames inside `storage/app/private/reports` (`visibility => 'private'`, `serve => false`).
    - `AnnualReportResource` intentionally omits `stored_filename`, `storage_disk`, and `local_path`.
@@ -69,8 +70,8 @@ sequenceDiagram
    - `/api/v1/reports/upload` is rate-limited per authenticated user (`15 req/min`).
    - `/api/v1/banks` normalizes institution names (`S.C.`, `SC`, `PLC`, `Limited`, `Ltd`) to prevent duplicate bank records (`409 Conflict`).
 5. **Analytics & Hybrid RAG Isolation Gates:**
-   - **Analytics Gate (`FinancialDataService`):** Candidate metrics extracted automatically by `CandidateMetricExtractorService` carry `verification_status = 'pending_review'` and are excluded from `/api/v1/dashboard/overview`, `/api/v1/banks/{bank}/financials`, and `/api/v1/comparisons` until confirmed as `verified` by a `reviewer` or `admin`.
-   - **RAG Gate (`RetrievalService`):** Dynamically uploaded reports enter vector and lexical retrieval only after indexing completes (`indexed_at IS NOT NULL`) and are excluded immediately if marked `verification_status = 'rejected'`.
+   - **Analytics Gate (`FinancialDataService`):** Candidate metrics extracted automatically by `CandidateMetricExtractorService` carry `verification_status = 'pending_review'` and are excluded from `/api/v1/dashboard/overview`, `/api/v1/banks/{bank}/financials`, and `/api/v1/comparisons` until confirmed as `verified` by a `reviewer` or `admin` **and** the report is published.
+   - **RAG Gate (`RetrievalService`):** Guests retrieve only seeded and published reports. Uploaders also retrieve their own, and reviewers retrieve all. Rejected reports are never used.
 
 ---
 
@@ -86,9 +87,12 @@ sequenceDiagram
 | `POST /api/v1/reports/upload` | `auth:api` (`AnnualReportPolicy::upload`) | Upload private PDF report (`202` + `IngestionJob`, `409` duplicate) |
 | `GET /api/v1/reports/{report}/metrics` | `AnnualReportPolicy::view` | Fetch candidate & verified metrics with `metric_evidence` page links |
 | `GET /api/v1/reports/{report}/jobs` | `AnnualReportPolicy::view` | Poll extraction & indexing `IngestionJob` progress |
-| `PATCH /api/v1/reports/{report}/metadata` | `AnnualReportPolicy::confirmMetadata` | Confirm unknown/draft FY label, period dates, currency, unit scale, reporting basis |
+| `PATCH /api/v1/reports/{report}/metadata` | `AnnualReportPolicy::confirmMetadata` | Confirm unknown/draft FY label, period dates, currency, unit scale, reporting basis (uploaders only until the report is verified) |
 | `PATCH /api/v1/financial-metrics/{metric}/verify` | `FinancialMetricPolicy::verify` | Mark metric `verified`, `needs_clarification`, or `rejected` & recalculate report status |
-| `PATCH /api/v1/reports/{report}/verify` | `reviewer` / `admin` | Update overall report `verification_status` / `audit_status` |
+| `PATCH /api/v1/reports/{report}/verify` | `reviewer` / `admin` | Update overall report `verification_status` / `audit_status`; any status other than `verified` withdraws publication |
+| `POST` / `DELETE /api/v1/reports/{report}/publish` | `AnnualReportPolicy::publish` | Publish a verified, indexed report to guests, or withdraw it |
+| `POST /api/v1/ingestion/reports`, `GET /api/v1/ingestion/jobs/{job}` | `AnnualReportPolicy::ingest` / `viewInternals` | Re-run or inspect processing (reviewers, or the uploader; the uploader cannot re-run a verified report) |
+| `POST /api/v1/chat`, `GET /api/v1/chat/conversations[/{id}]` | `X-Chat-Token` header for history | Ask a question. The response returns `chat_token`; only its holder can list, open or continue those conversations |
 
 ---
 
@@ -99,8 +103,8 @@ Dynamically created banks and uploaded annual reports persist in PostgreSQL (`pg
 1. **Before Verification (`pending_review`):**
    - `GET /api/v1/dashboard/overview` returns all institutions in `registered_banks` (with `annual_reports_count`, `pending_reports_count`, `verified_reports_count`, and `has_verified_metrics`).
    - `OverviewClient` displays the newly registered bank immediately in the **Institution** dropdown and under **Registered Institutions Awaiting Verified Metrics**, linking directly to `/reports?bank={slug}` and `/banks/{slug}` while keeping `series_by_bank` free of unverified figures.
-2. **After Human Verification (`verified`):**
-   - Once at least one extracted metric for the uploaded report is verified via `PATCH /api/v1/financial-metrics/{metric}/verify`, `FinancialDataService::buildOverview()` includes the bank in `series_by_bank` and computes ratios (`roa_computed_pct`, `roe_computed_pct`, `loan_to_deposit_ratio_pct`, `cost_to_income_ratio_pct`).
+2. **After a Reviewer Publishes the Verified Report:**
+   - Once the report's figures are verified and it is published via `POST /api/v1/reports/{report}/publish`, `FinancialDataService::buildOverview()` includes the bank in `series_by_bank` and computes ratios (`roa_computed_pct`, `roe_computed_pct`, `loan_to_deposit_ratio_pct`, `cost_to_income_ratio_pct`).
    - `OverviewClient` dynamically renders KPI cards, ratio comparisons, and currency-grouped trend charts for every verified bank in any reporting currency (`ETB`, `KES`, `USD`, etc.).
 3. **Persistence Across Restarts:**
    - When `banklens-worker` restarts, `php artisan banklens:bootstrap-seeded` only ensures missing core migrations/seeders and missing extracted data for `source_type = 'seeded'` reports; dynamically registered banks, private uploaded PDFs, extracted pages/chunks, and verified user metrics remain intact across container restarts.
