@@ -1,0 +1,14 @@
+{
+  "name": "banklens-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "20.19.43",
+    "typescript": "5.9.3"
+  }
+}

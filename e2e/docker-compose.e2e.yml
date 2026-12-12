@@ -1,0 +1,94 @@
+# Runs the normal stack beside a developer's own one: no shared containers, ports, volumes or data.
+# Use through e2e/run.sh, which prepares e2e/.stack.
+name: banklens-e2e
+
+x-backend-env: &backend-env
+  APP_ENV: local
+  APP_DEBUG: "false"
+  # Throwaway key for a throwaway database.
+  APP_KEY: base64:ZTJlLW9ubHkta2V5LWUyZS1vbmx5LWtleS1lMmUtMTI=
+  LOG_CHANNEL: stderr
+  APP_URL: http://localhost:18081
+  FRONTEND_URL: http://localhost:13000
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: banklens
+  DB_USERNAME: banklens
+  DB_PASSWORD: e2e-only-password
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  BANKLENS_DATA_ROOT: /var/www/data
+  # Set here so a real key in backend/.env can never be used.
+  GEMINI_API_KEY: fake-key-for-e2e
+  GEMINI_API_BASE_URL: http://fake-gemini:8080/v1beta
+
+x-backend-volumes: &backend-volumes
+  - ./e2e/.stack/storage:/var/www/backend/storage
+  - ./e2e/.stack/data:/var/www/data
+
+services:
+  postgres:
+    container_name: !reset null
+    restart: "no"
+    environment:
+      POSTGRES_DB: banklens
+      POSTGRES_USER: banklens
+      POSTGRES_PASSWORD: e2e-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U banklens -d banklens"]
+    ports: !reset []
+
+  redis:
+    container_name: !reset null
+    restart: "no"
+    ports: !reset []
+
+  fake-gemini:
+    image: node:20.19.2-alpine
+    command: ["node", "/srv/fake-gemini.mjs"]
+    init: true
+    volumes:
+      - ./e2e/fake-gemini.mjs:/srv/fake-gemini.mjs:ro
+
+  backend:
+    image: banklens-e2e-php
+    container_name: !reset null
+    restart: "no"
+    volumes: *backend-volumes
+    environment: *backend-env
+
+  worker:
+    image: banklens-e2e-php
+    container_name: !reset null
+    restart: "no"
+    volumes: *backend-volumes
+    environment: *backend-env
+    depends_on:
+      fake-gemini:
+        condition: service_started
+
+  nginx:
+    container_name: !reset null
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:18081:80"
+
+  frontend:
+    container_name: !reset null
+    restart: "no"
+    # A production build: the dev server compiles pages on first visit, which makes timings unpredictable.
+    command: ["sh", "-c", "npm run build && npm run start -- -H 0.0.0.0 -p 3000"]
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    mem_limit: 2g
+    tmpfs:
+      - /app/.next:mode=1777
+    ports: !override
+      - "127.0.0.1:13000:3000"
+    environment:
+      HOME: /tmp
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:18081/api/v1
+      INTERNAL_API_BASE_URL: http://nginx/api/v1
