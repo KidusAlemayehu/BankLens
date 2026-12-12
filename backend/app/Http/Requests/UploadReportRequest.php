@@ -34,4 +34,14 @@ class UploadReportRequest extends FormRequest
             'generate_embeddings' => ['nullable', 'boolean'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'file.mimetypes' => 'The file must be a PDF document.',
+        ];
+    }
 }

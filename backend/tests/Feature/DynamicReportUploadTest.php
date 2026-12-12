@@ -213,12 +213,21 @@ class DynamicReportUploadTest extends TestCase
         $uploader = $this->createUserWithRole('uploader', 'analyst@banklens.local');
         $token = $this->loginToken($uploader);
 
-        // 1. Fake .pdf extension with plain text content
+        // 1. Fake .pdf extension with HTML content (passes MIME or hits %PDF- check)
         $fakePdf = UploadedFile::fake()->createWithContent('malicious.pdf', '<html>not actually a pdf</html>');
         $this->withToken($token)->post('/api/v1/reports/upload', [
             'bank_id' => $bank->id,
             'file' => $fakePdf,
         ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 1b. Plain text renamed to .pdf fails MIME validation with a clear message
+        $plainTextPdf = UploadedFile::fake()->createWithContent('fake.pdf', 'plain text')->mimeType('text/plain');
+        $this->withToken($token)->post('/api/v1/reports/upload', [
+            'bank_id' => $bank->id,
+            'file' => $plainTextPdf,
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['file' => 'The file must be a PDF document.']);
 
         // 2. Oversized file (> 2KB configured for this test)
         $largePdf = UploadedFile::fake()->createWithContent('huge.pdf', "%PDF-1.4\n".str_repeat('X', 4096));
