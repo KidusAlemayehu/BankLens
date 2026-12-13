@@ -100,3 +100,21 @@ jobs:
       - run: npx --no-install next typegen && npx --no-install tsc --noEmit
       - run: npm test
       - run: npm run build
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: e2e/run.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d789f # v6.0.0
+        if: failure()
+        with:
+          name: e2e-failure-artifacts
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+          if-no-files-found: ignore
