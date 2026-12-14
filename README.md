@@ -115,6 +115,12 @@ A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens
   ```bash
   cd frontend && npm run lint && npm test && npm run build
   ```
+- **Browser Tests (`e2e/`, Playwright):** runs against an isolated Docker Compose stack (`banklens-e2e`, ports `13000` and `18081`) with a fake Gemini server and a generated 4-page PDF fixture:
+  ```bash
+  e2e/run.sh        # single run (retries: 0)
+  e2e/run.sh 10     # 10 consecutive runs, stopping on first failure
+  KEEP=1 e2e/run.sh # leave the stack running afterwards
+  ```
 - **Live Gemini Verification:**
   1. Confirm `checks.gemini_configured: true` at `GET http://localhost:8081/api/v1/health`.
   2. Query `POST http://localhost:8081/api/v1/chat` or `/assistant` (e.g., *"What were Zemen Bank total assets and net profit in 2023/24?"*) and verify `metadata.gemini_used: true`, formatted Markdown output, and clickable `[SRC-N]` citations.
