@@ -1,0 +1,59 @@
+name: banklens-eval
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: "no"
+    environment:
+      POSTGRES_DB: banklens
+      POSTGRES_USER: banklens
+      POSTGRES_PASSWORD: eval-only-password
+    volumes:
+      - ../docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U banklens -d banklens"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7.2-alpine
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    image: banklens-backend:latest
+    restart: "no"
+    working_dir: /var/www/backend
+    command: ["php-fpm"]
+    volumes:
+      - ../backend:/var/www/backend
+      - ../extractor:/var/www/extractor:ro
+      - ../data/reports/manifest.json:/var/www/data/reports/manifest.json:ro
+      - ${BANKLENS_EXTRACTED_DIR:-../../BankLens/data/extracted}:/var/www/data/extracted:ro
+      - .:/var/www/evaluation:ro
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_KEY: base64:ZXZhbC1vbmx5LWtleS1ldmFsLW9ubHkta2V5LWV2YWwtMTI=
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: banklens
+      DB_USERNAME: banklens
+      DB_PASSWORD: eval-only-password
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      CACHE_STORE: redis
+      BANKLENS_DATA_ROOT: /var/www/data
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

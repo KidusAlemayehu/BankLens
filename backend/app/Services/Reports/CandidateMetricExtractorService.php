@@ -31,11 +31,37 @@ class CandidateMetricExtractorService
     private const EXPENSE_CODES = ['operating_expenses'];
 
     /**
+     * Scan extracted report pages/tables and return candidate metrics without persisting them.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function extractCandidatesDryRun(AnnualReport $report): array
+    {
+        $found = $this->collectCandidates($report);
+        foreach ($found as $code => $item) {
+            [$scale, $scaleNote] = $this->resolveScale($item['scale'], $report->unit_scale);
+            $found[$code]['resolved_scale'] = $scale;
+            $found[$code]['scale_note'] = $scaleNote;
+        }
+
+        return $found;
+    }
+
+    /**
      * Scan extracted report pages/tables and create pending_review candidate metrics with source evidence.
      */
     public function extractCandidates(AnnualReport $report): int
     {
         $definitions = MetricDefinition::all()->keyBy('code');
+        $found = $this->collectCandidates($report);
+        return $found;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function collectCandidates(AnnualReport $report): array
+    {
         $pages = $report->pages()->orderBy('page_number')->get();
 
         $found = [];
@@ -156,71 +182,7 @@ class CandidateMetricExtractorService
             }
         }
 
-        if ($found === []) {
-            return 0;
-        }
-
-        $createdCount = 0;
-        DB::transaction(function () use ($found, $definitions, $report, &$createdCount): void {
-            foreach ($found as $code => $item) {
-                $def = $definitions->get($code);
-                if ($def === null) {
-                    continue;
-                }
-
-                $existing = FinancialMetric::where('annual_report_id', $report->id)
-                    ->where('metric_definition_id', $def->id)
-                    ->where('figure_nature', 'current')
-                    ->first();
-
-                if ($existing !== null && $existing->verification_status !== 'pending_review') {
-                    // A reviewer has already decided on this figure; re-running extraction must not undo that.
-                    continue;
-                }
-
-                [$scale, $scaleNote] = $this->resolveScale($item['scale'], $report->unit_scale);
-
-                $metric = FinancialMetric::updateOrCreate(
-                    [
-                        'annual_report_id' => $report->id,
-                        'metric_definition_id' => $def->id,
-                        'figure_nature' => 'current',
-                        'reporting_basis' => $report->reporting_basis ?: 'unknown',
-                    ],
-                    [
-                        'bank_id' => $report->bank_id,
-                        'period_start' => $report->period_start,
-                        'period_end' => $report->period_end,
-                        'financial_year_label' => $report->financial_year_label ?: 'Unknown',
-                        'value_numeric' => number_format($item['value'], 4, '.', ''),
-                        'currency_code' => $report->currency_code ?: $report->bank->currency_code,
-                        'unit_scale' => $scale,
-                        'value_type' => 'reported',
-                        'verification_status' => 'pending_review',
-                        'notes' => trim('Automated candidate extraction pending human reviewer verification. '.$scaleNote),
-                    ]
-                );
-
-                MetricEvidence::updateOrCreate(
-                    [
-                        'financial_metric_id' => $metric->id,
-                        'page_number' => $item['page_number'],
-                    ],
-                    [
-                        'annual_report_id' => $report->id,
-                        'table_name' => $item['table_name'],
-                        'original_label' => $item['original_label'],
-                        'raw_value_text' => $item['raw_text'],
-                        'extraction_method' => $item['extraction_method'],
-                        'notes' => 'Candidate value extracted automatically; confirm against original PDF page before verification.',
-                    ]
-                );
-
-                $createdCount++;
-            }
-        });
-
-        return $createdCount;
+        return $found;
     }
 
     /**
