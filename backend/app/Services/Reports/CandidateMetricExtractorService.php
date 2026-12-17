@@ -21,9 +21,9 @@ class CandidateMetricExtractorService
         'total_equity' => ['total shareholders equity', 'total equity', 'shareholders equity'],
         'total_deposits' => ['deposits from customers', 'customer deposits', 'total deposits'],
         'loans_and_advances' => ['loans and advances to customers', 'loans and advances'],
-        'interest_income' => ['interest income calculated using the effective interest method', 'interest and similar income', 'interest income'],
+        'interest_income' => ['interest and similar income effective interest method', 'interest income calculated using the effective interest method', 'interest and similar income', 'interest income'],
         'operating_income' => ['total operating income', 'operating income'],
-        'operating_expenses' => ['total operating expenses', 'total operating expense', 'operating expenses'],
+        'operating_expenses' => ['total other operating expense', 'total operating expenses', 'total operating expense', 'operating expenses'],
         'profit_before_tax' => ['profit before tax', 'profit before taxation', 'profit before income tax'],
         'net_profit' => ['profit for the year', 'profit after tax', 'profit after taxation', 'profit after income tax', 'net profit'],
     ];
@@ -54,7 +54,71 @@ class CandidateMetricExtractorService
     {
         $definitions = MetricDefinition::all()->keyBy('code');
         $found = $this->collectCandidates($report);
-        return $found;
+        if ($found === []) {
+            return 0;
+        }
+
+        $createdCount = 0;
+        DB::transaction(function () use ($found, $definitions, $report, &$createdCount): void {
+            foreach ($found as $code => $item) {
+                $def = $definitions->get($code);
+                if ($def === null) {
+                    continue;
+                }
+
+                $existing = FinancialMetric::where('annual_report_id', $report->id)
+                    ->where('metric_definition_id', $def->id)
+                    ->where('figure_nature', 'current')
+                    ->first();
+
+                if ($existing !== null && $existing->verification_status !== 'pending_review') {
+                    // A reviewer has already decided on this figure; re-running extraction must not undo that.
+                    continue;
+                }
+
+                [$scale, $scaleNote] = $this->resolveScale($item['scale'], $report->unit_scale);
+
+                $metric = FinancialMetric::updateOrCreate(
+                    [
+                        'annual_report_id' => $report->id,
+                        'metric_definition_id' => $def->id,
+                        'figure_nature' => 'current',
+                        'reporting_basis' => $report->reporting_basis ?: 'unknown',
+                    ],
+                    [
+                        'bank_id' => $report->bank_id,
+                        'period_start' => $report->period_start,
+                        'period_end' => $report->period_end,
+                        'financial_year_label' => $report->financial_year_label ?: 'Unknown',
+                        'value_numeric' => number_format($item['value'], 4, '.', ''),
+                        'currency_code' => $report->currency_code ?: $report->bank->currency_code,
+                        'unit_scale' => $scale,
+                        'value_type' => 'reported',
+                        'verification_status' => 'pending_review',
+                        'notes' => trim('Automated candidate extraction pending human reviewer verification. '.$scaleNote),
+                    ]
+                );
+
+                MetricEvidence::updateOrCreate(
+                    [
+                        'financial_metric_id' => $metric->id,
+                        'page_number' => $item['page_number'],
+                    ],
+                    [
+                        'annual_report_id' => $report->id,
+                        'table_name' => $item['table_name'],
+                        'original_label' => $item['original_label'],
+                        'raw_value_text' => $item['raw_text'],
+                        'extraction_method' => $item['extraction_method'],
+                        'notes' => 'Candidate value extracted automatically; confirm against original PDF page before verification.',
+                    ]
+                );
+
+                $createdCount++;
+            }
+        });
+
+        return $createdCount;
     }
 
     /**
@@ -74,9 +138,12 @@ class CandidateMetricExtractorService
                 || str_contains($lower, 'statements of financial position')
                 || str_contains($lower, 'statement of profit or loss')
                 || str_contains($lower, 'income statements')
-                || str_contains($lower, 'income statement');
+                || str_contains($lower, 'income statement')
+                || (str_contains($lower, 'total assets') && str_contains($lower, 'total liabilities'))
+                || (str_contains($lower, 'interest income') && str_contains($lower, 'total operating income'));
 
             $isNotePage = str_contains($lower, 'notes to the financial statements')
+                || str_contains($lower, 'notes to the consolidated financial statements')
                 || str_contains($lower, 'classification and measurement');
 
             if ($isNotePage && ! $isPrimaryStatement) {
@@ -118,7 +185,7 @@ class CandidateMetricExtractorService
             }
 
             // 2. Fallback: scan text lines on pages containing statement cues (single-line & multi-line layouts)
-            if (! $isPrimaryStatement && ! str_contains($lower, 'total assets')) {
+            if (! $isPrimaryStatement) {
                 continue;
             }
 
@@ -153,10 +220,10 @@ class CandidateMetricExtractorService
                     }
                 }
 
-                // 2b. Multi-line layout: exact label on line i, optional note index on i+1, numeric value on i+1 or i+2
+                // 2b. Multi-line layout: exact label on line i, optional note/blank lines, numeric value within 6 lines
                 $exactCode = $this->matchMetricCodeExact($trimmed);
                 if ($exactCode !== null && ! isset($found[$exactCode])) {
-                    for ($look = 1; $look <= 2 && ($idx + $look) < $lineCount; $look++) {
+                    for ($look = 1; $look <= 6 && ($idx + $look) < $lineCount; $look++) {
                         $nextLine = trim($lines[$idx + $look]);
                         if ($nextLine === '' || preg_match('/^\d{1,2}(?:\([a-z]\))?$/i', $nextLine)) {
                             continue;
