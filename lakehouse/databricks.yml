@@ -1,0 +1,26 @@
+# Databricks Declarative Automation Bundle (DAB) for BankLens Free Edition (serverless only).
+bundle:
+  name: banklens_lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  workspace_host:
+    description: Databricks Free Edition workspace URL (set via BUNDLE_VAR_workspace_host or DATABRICKS_HOST)
+  catalog:
+    description: Unity Catalog name
+    default: workspace
+  schema:
+    description: Unity Catalog schema for Bronze, Silver, and Gold Delta tables
+    default: banklens
+  volume_path:
+    description: Unity Catalog volume path where external exports are pushed
+    default: /Volumes/workspace/banklens/exports
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: ${var.workspace_host}

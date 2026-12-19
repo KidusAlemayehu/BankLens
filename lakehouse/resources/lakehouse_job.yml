@@ -1,0 +1,22 @@
+resources:
+  jobs:
+    banklens_medallion_job:
+      name: "BankLens Medallion Pipeline (${bundle.target})"
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: load_bronze_silver_gold
+          spark_python_task:
+            python_file: ../src/banklens_lakehouse/run_pipeline.py
+            parameters:
+              - "--catalog"
+              - "${var.catalog}"
+              - "--schema"
+              - "${var.schema}"
+              - "--volume-path"
+              - "${var.volume_path}"
+          environment_key: serverless_default
+
+      environments:
+        - environment_key: serverless_default
+          spec:
+            environment_version: "2"

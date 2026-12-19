@@ -27,6 +27,7 @@ extractor/.venv/
 # Large binary PDFs & intermediate JSONLs (manifest.json, extraction_summary.json, and SQL dump remain tracked)
 data/reports/**/*.pdf
 data/extracted/*.jsonl
+lakehouse/exports/
 
 # OS & editor
 .DS_Store
