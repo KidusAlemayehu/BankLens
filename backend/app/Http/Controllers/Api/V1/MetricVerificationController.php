@@ -7,6 +7,7 @@ use App\Http\Requests\VerifyMetricRequest;
 use App\Http\Resources\AnnualReportResource;
 use App\Models\AnnualReport;
 use App\Models\FinancialMetric;
+use App\Services\Reports\ExtractionReviewAgentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -68,6 +69,31 @@ class MetricVerificationController extends Controller
         $this->applyReportStatus($model, $validated);
 
         return new AnnualReportResource($model->fresh(['bank', 'uploader']));
+    }
+
+    public function proposeWithAgent(Request $request, string $report, ExtractionReviewAgentService $agent): JsonResponse
+    {
+        $model = AnnualReport::with('bank')
+            ->where('report_key', $report)
+            ->when(ctype_digit($report), fn ($q) => $q->orWhere('id', (int) $report))
+            ->firstOrFail();
+
+        if (! $request->user()?->canVerifyMetrics()) {
+            abort(403, 'Only authorized reviewers can run the extraction review agent.');
+        }
+
+        $result = $agent->proposeForReport(
+            $model,
+            null,
+            (bool) $request->boolean('fake', false),
+            true
+        );
+
+        return response()->json([
+            'proposals_count' => count($result['proposals']),
+            'tokens_used' => $result['tokens_used'],
+            'elapsed_ms' => $result['elapsed_ms'],
+        ]);
     }
 
     private function recalculateReportVerificationStatus(AnnualReport $report): void

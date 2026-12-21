@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/reports/upload', [ReportUploadController::class, 'store'])->middleware('throttle:upload');
         Route::patch('/reports/{report}/metadata', [ReportController::class, 'updateMetadata']);
         Route::patch('/reports/{report}/verify', [MetricVerificationController::class, 'verifyReport']);
+        Route::post('/reports/{report}/agent-propose', [MetricVerificationController::class, 'proposeWithAgent']);
         Route::post('/reports/{report}/publish', [ReportController::class, 'publish']);
         Route::delete('/reports/{report}/publish', [ReportController::class, 'unpublish']);
         Route::post('/ingestion/reports', [IngestionController::class, 'store'])->middleware('throttle:ingestion');
