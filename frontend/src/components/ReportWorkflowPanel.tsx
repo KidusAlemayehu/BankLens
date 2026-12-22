@@ -15,6 +15,7 @@ import {
 import {
   apiFetch,
   formatFileSize,
+  proposeMetricsWithAgentApi,
   setReportPublishedApi,
   updateReportMetadataApi,
   verifyMetricApi,
@@ -298,6 +299,33 @@ export function ReportWorkflowPanel({
     }
   }
 
+  async function handleRunAgent() {
+    if (!token || !canVerify) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setVerifyingReport(true);
+    setWorkflowFeedback(null);
+    try {
+      const res = await proposeMetricsWithAgentApi(report.report_key, token);
+      refreshWorkflowData();
+      setWorkflowFeedback({
+        tone: 'positive',
+        text: `AI review agent proposed ${res.proposals_count} pending figure(s) (${res.elapsed_ms} ms). Review and verify each proposal before it enters analytics.`,
+      });
+    } catch (err) {
+      setWorkflowFeedback({
+        tone: 'negative',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to run extraction review agent.',
+      });
+    } finally {
+      setVerifyingReport(false);
+    }
+  }
+
   async function handleSaveMetadata(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !canConfirmMetadata) {
@@ -428,6 +456,16 @@ export function ReportWorkflowPanel({
                 {!isSeeded && (
                   <button
                     type="button"
+                    disabled={verifyingReport}
+                    onClick={() => void handleRunAgent()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-xs font-medium text-[#3730A3] hover:bg-[#E0E7FF] disabled:opacity-50"
+                  >
+                    <span>Propose Missing (AI)</span>
+                  </button>
+                )}
+                {!isSeeded && (
+                  <button
+                    type="button"
                     disabled={
                       verifyingReport ||
                       (!report.published_at &&
@@ -483,8 +521,13 @@ export function ReportWorkflowPanel({
                     return (
                       <tr key={m.id} className="hover:bg-[#F7FAF9]">
                         <td className="px-3 py-2.5">
-                          <div className="font-medium text-[#172B2A]">
-                            {m.metric_name}
+                          <div className="flex flex-wrap items-center gap-1.5 font-medium text-[#172B2A]">
+                            <span>{m.metric_name}</span>
+                            {ev?.extraction_method === 'agent_proposal' && (
+                              <span className="rounded border border-[#C7D2FE] bg-[#EEF2FF] px-1.5 py-0.5 text-[10px] font-medium text-[#3730A3]">
+                                AI Proposal
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-[#64748B]">
                             {m.currency_code} ({m.unit_scale}) · {m.reporting_basis}

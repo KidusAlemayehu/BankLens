@@ -291,6 +291,16 @@ export async function setReportPublishedApi(
   });
 }
 
+export async function proposeMetricsWithAgentApi(
+  reportKey: string,
+  token?: string | null
+): Promise<{ proposals_count: number; tokens_used: number; elapsed_ms: number }> {
+  return apiFetch(`/reports/${encodeURIComponent(reportKey)}/agent-propose`, {
+    method: 'POST',
+    token,
+  });
+}
+
 export async function fetchReportPdfBlobUrl(
   reportKey: string,
   token: string,
