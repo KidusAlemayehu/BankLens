@@ -81,3 +81,16 @@ In `CandidateMetricExtractorService`:
 - **Classifier routing on metadata questions (`cur-01`):** Questions asking about currency or reporting basis without numeric metric names are routed as `narrative`, omitting `structuredFacts` that hold `currency_code` and `reporting_basis`.
 - **Lexical tokenization on hyphenated product names (`nar-02`):** `MCo-opCash` / `Mco-opcash` missed page 11 in PostgreSQL lexical search without vector embeddings.
 - **CID font-encoding shift (`zemen-2022-23`, `zemen-2023-24`):** Narrative pages with shifted glyph encoding reduce lexical recall.
+
+---
+
+## 3. Extraction Review Agent vs. Rule-Based Extractor (Phase 5, `n = 90`, No Leakage)
+
+Reproduced with `php artisan banklens:eval-agent` (live `gemini-3.5-flash-lite`, `MAX_STEPS_PER_METRIC=6`, `MAX_TOTAL_TOKENS=16000`, `45s` timeout per report, strictly prior-year verified context only):
+
+| Method | Exact Match (`n = 90`) | Value | Scale | Page | LLM Tokens | Total Time | Default? |
+|---|---|---|---|---|---|---|---|
+| Rule-based `CandidateMetricExtractorService` | **65 / 90 (72.2%)** | 67 / 90 | 74 / 90 | 67 / 90 | 0 ($0) | < 1 s | **Yes** |
+| Extraction Review Agent (`agent_cli.py`) | 3 / 90 (3.3%) | 3 / 90 | 4 / 90 | 4 / 90 | 84,665 | 403.7 s | No (on-demand) |
+
+**Conclusion:** The rule-based extractor remains the default. Running a multi-step tool loop across 10 metrics per report hit the 45s per-report / token budgets on most items (`4/90` proposed), whereas the deterministic extractor is faster, free, and far more accurate. The agent is available on demand in the review workbench (`Propose Missing (AI)`) to assist reviewers on missing/uncertain figures.
