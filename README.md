@@ -1,6 +1,46 @@
 # BankLens
 
-**AI-Powered Financial Analysis Platform** for collecting, extracting, verifying, analyzing, and querying bank annual reports with deterministic calculations and citation-grounded Gemini Hybrid RAG.
+**BankLens** ingests bank annual reports (PDF), extracts financial statement figures, holds every candidate figure for human review, and answers questions with validated `[SRC-N]` page citations—backed by PostgreSQL (`pgvector`), a Playwright-tested Next.js/Laravel stack, an MLflow-tracked evaluation suite, and an idempotent Databricks Free Edition lakehouse.
+
+## 90-Second Demo
+
+1. **Public Overview (`http://localhost:3000`):** Browse verified metrics across 9 seeded annual reports (Zemen Bank, Cooperative Bank of Oromia, Co-operative Bank of Kenya) with currency (`ETB` vs `KES`) and reporting-basis (`bank_only` vs `consolidated`) comparability guards.
+2. **Private Upload (`/reports`):** Sign in as `analyst@banklens.local` (`BankLensUpload!2026`), upload a PDF, and watch the Redis queue run Python extraction -> candidate extraction -> chunking -> indexing. A guest cannot see or chat about this upload yet.
+3. **Human Review (`/reports/[reportId]`):** Sign in as `reviewer@banklens.local` (`BankLensReview!2026`), jump to the cited PDF page, optionally run `Propose Missing (AI)`, verify or correct the figures, approve the report, and click **Publish Report**.
+4. **Citation-Grounded Assistant (`/assistant`):** Ask a question as a guest; click any `[SRC-N]` citation to open the exact source page in the PDF viewer.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  User["Browser (Next.js 16)"] --> API["Laravel 13 API + RBAC"]
+  API --> PG["PostgreSQL 16 + pgvector (System of Record)"]
+  API --> Redis["Redis Queue"]
+  Redis --> Worker["Laravel Worker"]
+  Worker --> Ext["Python Extractor & Bounded Agent CLI"]
+  API --> Gemini["Gemini API (Embeddings & Generation)"]
+  PG -->|"Public & Verified Export (JSONL)"| UC["Databricks Unity Catalog Volume"]
+  UC --> DAB["Databricks Serverless DAB (Bronze -> Silver -> Gold)"]
+```
+
+## Measured Results
+
+| Area | Measurement |
+|---|---|
+| **Backend (`phpunit`, PostgreSQL + pgvector)** | `75 passed (622 assertions)` in `8.08s`; Pint `127 files` |
+| **Extractor (`pytest`)** | `5 passed` in `0.65s` (including bounded agent CLI) |
+| **Frontend (`eslint`, `tsc`, `vitest`, `next build`)** | `14 passed` Vitest tests; lint, typecheck, and production build clean |
+| **Browser E2E (`playwright`, `retries: 0`)** | `10` consecutive passes (`9/9` tests per run, `24.2s–28.1s`) against `banklens-e2e` |
+| **Extraction Benchmark (`n = 90`, Phase 3)** | Rule-based: **`65 / 90` (72.2%)** exact (`0` tokens, `< 1s`) vs. Agent: `3 / 90` (`84,665` tokens, `403.7s`) |
+| **RAG Evaluation (`n = 40`, live `gemini-3.5-flash-lite`)** | `36 / 40` (90.0%) answer/refusal, `27 / 31` (87.1%) retrieval, `31 / 32` (96.9%) citations |
+| **Databricks Lakehouse (Free Edition)** | Two consecutive serverless runs produced identical counts (`9` reports, `1,331` valid + `1` rejected pages, `126` Gold metrics) |
+
+## Known Limits
+
+- **PDF extraction (`25 / 90` misses):** Two-column interleaved reading order (`coopbank-oromia-2023-24`), note-page `interest_income` matches (`coopbank-kenya`), and combined conventional + IFB lines still require human review.
+- **Bounded review agent:** Scored `3 / 90` across full-report runs due to step/time limits (`45s`/report), so `CandidateMetricExtractorService` remains the default.
+- **RAG edge cases:** Metadata-only questions (e.g., `cur-01` currency/basis without metric names) route as `narrative` and omit `structuredFacts`; Zemen Bank's CID font-encoding shift on narrative pages reduces lexical recall.
+- **Databricks Free Edition & CI:** Serverless-only with daily usage quotas; `lakehouse/tests/test_transforms.py` is wired into GitHub Actions CI (not run locally without `pyspark`), and GitHub Actions has not run on GitHub (local repository only).
 
 ---
 
@@ -140,3 +180,8 @@ A lightweight PostgreSQL schema & core-seed dump is saved at `data/dump/banklens
 - [Dynamic Upload, Ingestion & Verification Workflow](docs/UPLOAD_INGESTION_WORKFLOW.md)
 - [Financial Metric Methodology](docs/METHODOLOGY.md)
 - [Data-Quality Report & Limitations](docs/DATA_QUALITY_REPORT.md)
+- [AI Evaluation & Agent Benchmark](docs/evaluation.md)
+- [Databricks Lakehouse](lakehouse/README.md)
+- [ADR 001: PostgreSQL Alongside Databricks](docs/decisions/001-postgresql-alongside-databricks.md)
+- [ADR 002: Human Review & Visibility](docs/decisions/002-human-review-and-visibility.md)
+- [ADR 003: Extraction Agent Limits](docs/decisions/003-extraction-agent-limits.md)
