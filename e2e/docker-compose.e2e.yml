@@ -5,8 +5,8 @@ name: banklens-e2e
 x-backend-env: &backend-env
   APP_ENV: local
   APP_DEBUG: "false"
-  # Throwaway key for a throwaway database.
-  APP_KEY: base64:ZTJlLW9ubHkta2V5LWUyZS1vbmx5LWtleS1lMmUtMTI=
+  # A fresh key for every run, made by e2e/run.sh; never commit one here.
+  APP_KEY: ${E2E_APP_KEY:?set by e2e/run.sh}
   LOG_CHANNEL: stderr
   APP_URL: http://localhost:18081
   FRONTEND_URL: http://localhost:13000

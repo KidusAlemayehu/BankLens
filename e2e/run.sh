@@ -15,6 +15,10 @@ E2E_UID="$(id -u)" E2E_GID="$(id -g)"
 export E2E_UID E2E_GID
 as_me=(--user "$E2E_UID:$E2E_GID" -e HOME=/tmp)
 
+# A throwaway app key for this stack only, made fresh each run so none is ever committed.
+E2E_APP_KEY="base64:$(openssl rand -base64 32)"
+export E2E_APP_KEY
+
 compose() { docker compose --env-file /dev/null -f docker-compose.yml -f e2e/docker-compose.e2e.yml "$@"; }
 
 finish() {

@@ -40,6 +40,9 @@ jobs:
       DB_PORT: 5432
       DB_USERNAME: banklens
       DB_PASSWORD: ci-only-password
+      # The Docker image's extractor venv does not exist here. The review agent's CLI uses only the
+      # standard library, so the runner's own Python is enough. Real variables win over the .env file.
+      EXTRACTOR_PYTHON: python3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
       - run: e2e/run.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d789f # v6.0.0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: failure()
         with:
           name: e2e-failure-artifacts
