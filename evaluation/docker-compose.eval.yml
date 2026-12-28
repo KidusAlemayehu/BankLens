@@ -39,7 +39,8 @@ services:
     environment:
       APP_ENV: local
       APP_DEBUG: "false"
-      APP_KEY: base64:ZXZhbC1vbmx5LWtleS1ldmFsLW9ubHkta2V5LWV2YWwtMTI=
+      # A fresh key for every run, made by evaluation/run.sh; never commit one here.
+      APP_KEY: ${EVAL_APP_KEY:?set by evaluation/run.sh}
       LOG_CHANNEL: stderr
       DB_CONNECTION: pgsql
       DB_HOST: postgres

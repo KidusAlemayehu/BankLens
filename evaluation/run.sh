@@ -22,6 +22,10 @@ if [ -z "${GEMINI_API_KEY:-}" ]; then
   done
 fi
 
+# A throwaway app key for this stack only, made fresh each run so none is ever committed.
+EVAL_APP_KEY="base64:$(openssl rand -base64 32)"
+export EVAL_APP_KEY
+
 compose() {
   docker compose --env-file /dev/null -f evaluation/docker-compose.eval.yml "$@"
 }
